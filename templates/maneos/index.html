@@ -195,12 +195,13 @@
                         <label class="form-label fw-bold text-muted small">Nombre del Local Vecino *</label>
                         <input type="text" name="local_vecino" class="form-control form-control-lg" placeholder="Ej: Celulares Don Pepe" required autofocus>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-bold text-muted small">SKU del Producto *</label>
+                    <div class="mb-3 position-relative">
+                        <label class="form-label fw-bold text-muted small">SKU o Nombre del Producto *</label>
                         <div class="input-group">
-                            <input type="text" name="sku_busqueda" id="maneoSkuInput" class="form-control" placeholder="Escanea o digita el SKU" required>
+                            <input type="text" name="sku_busqueda" id="maneoSkuInput" class="form-control" autocomplete="off" placeholder="Escanea el SKU o escribe el nombre..." required>
                             <button type="button" class="btn btn-outline-secondary" id="btnCheckSku"><i class="fa-solid fa-search"></i> Buscar</button>
                         </div>
+                        <div id="maneoSkuAutocomplete" class="list-group position-absolute w-100 shadow-lg rounded-3 mt-1" style="z-index: 1060; display: none; max-height: 240px; overflow-y: auto;"></div>
                         <small class="text-muted d-block mt-1" id="maneoSkuStatus"></small>
                     </div>
                     <div class="mb-3 d-none" id="variantesManeoContainer">
@@ -239,9 +240,59 @@
     // Lógica para buscar el producto por SKU y mostrar variantes si existen
     const btnCheckSku = document.getElementById('btnCheckSku');
     const maneoSkuInput = document.getElementById('maneoSkuInput');
+    const maneoSkuAutocomplete = document.getElementById('maneoSkuAutocomplete');
     const maneoSkuStatus = document.getElementById('maneoSkuStatus');
     const variantesManeoContainer = document.getElementById('variantesManeoContainer');
     const variantesManeoSelect = document.getElementById('variantesManeoSelect');
+    let maneoSearchTimer = null;
+
+    maneoSkuInput.addEventListener('input', function() {
+        const q = maneoSkuInput.value.trim();
+        clearTimeout(maneoSearchTimer);
+        if (q.length < 1) {
+            maneoSkuAutocomplete.style.display = 'none';
+            maneoSkuAutocomplete.innerHTML = '';
+            return;
+        }
+        maneoSearchTimer = setTimeout(async () => {
+            try {
+                const resp = await fetch(`/maneos/api/buscar_productos?q=${encodeURIComponent(q)}`);
+                if (!resp.ok) return;
+                const items = await resp.json();
+                if (!items.length) {
+                    maneoSkuAutocomplete.style.display = 'none';
+                    maneoSkuAutocomplete.innerHTML = '';
+                    return;
+                }
+                maneoSkuAutocomplete.innerHTML = items.map(item => `
+                    <button type="button" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 px-3 border-0 border-bottom" data-sku="${item.sku}">
+                        <div class="text-truncate me-2">
+                            <div class="fw-semibold text-brand-black small text-truncate">${item.nombre}</div>
+                            <small class="text-muted">SKU: ${item.sku}${item.imei ? ' · IMEI: ' + item.imei : ''}</small>
+                        </div>
+                        <span class="badge rounded-pill ${item.stock > 0 ? 'bg-success bg-opacity-10 text-success' : 'bg-danger bg-opacity-10 text-danger'}" style="font-size: 0.7rem;">Stock: ${item.stock}</span>
+                    </button>
+                `).join('');
+                maneoSkuAutocomplete.querySelectorAll('button').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        maneoSkuInput.value = btn.dataset.sku;
+                        maneoSkuAutocomplete.style.display = 'none';
+                        maneoSkuAutocomplete.innerHTML = '';
+                        checkSku();
+                    });
+                });
+                maneoSkuAutocomplete.style.display = 'block';
+            } catch (e) {
+                maneoSkuAutocomplete.style.display = 'none';
+            }
+        }, 200);
+    });
+
+    document.addEventListener('click', function(e) {
+        if (!maneoSkuInput.contains(e.target) && !maneoSkuAutocomplete.contains(e.target)) {
+            maneoSkuAutocomplete.style.display = 'none';
+        }
+    });
 
     function checkSku() {
         const sku = maneoSkuInput.value.trim();
