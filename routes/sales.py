@@ -1054,10 +1054,9 @@ def caja_visual():
     # Excluir equipos actualmente prestados en Maneo pendiente y registros históricos archivados (-OLD-)
     productos = [
         p for p in todos
-        if not p.tiene_maneo_pendiente
-        and '-OLD-' not in (p.sku or '')
+        if '-OLD-' not in (p.sku or '')
         and '-OLD-' not in (p.imei or '')
-        and (p.tipo_inventario != 'celulares' or (p.cantidad_stock or 0) > 0)
+        and (p.tipo_inventario != 'celulares' or (not p.tiene_maneo_pendiente and (p.cantidad_stock or 0) > 0))
     ]
     return render_template(
         'sales/caja_visual.html',
