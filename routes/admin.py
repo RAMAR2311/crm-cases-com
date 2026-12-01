@@ -411,13 +411,18 @@ def maneos_facturar(id):
 @admin_bp.route('/api/maneos/buscar_productos', methods=['GET'])
 @login_required
 def api_maneos_buscar_productos():
-    """Búsqueda en vivo (mínimo 2 caracteres) por Nombre, SKU o IMEI para Consignaciones y Maneos."""
+    """Búsqueda en vivo (mínimo 2 caracteres) por Nombre, Subcategoría/Variante, SKU o IMEI para Maneos."""
     q = (request.args.get('q') or '').strip()
     if len(q) < 2:
         return jsonify([])
 
     from sqlalchemy import or_
     term = f"%{q}%"
+    variant_match = db.session.query(ProductVariant.id).filter(
+        ProductVariant.product_id == Product.id,
+        ProductVariant.nombre_variante.ilike(term)
+    ).exists()
+
     productos = Product.query.filter(
         Product.tipo_inventario.in_(['tienda', 'celulares']),
         or_(
@@ -425,16 +430,31 @@ def api_maneos_buscar_productos():
             Product.sku.ilike(term),
             Product.imei.ilike(term),
             Product.imei2.ilike(term),
-            Product.modelo_celular.ilike(term)
+            Product.modelo_celular.ilike(term),
+            variant_match
         )
-    ).order_by(Product.nombre.asc()).limit(20).all()
+    ).order_by(Product.nombre.asc()).limit(25).all()
 
+    q_lower = q.lower()
     resultados = []
     for p in productos:
         if '-OLD-' in (p.sku or '') or '-OLD-' in (p.imei or ''):
             continue
         if p.total_stock <= 0:
             continue
+
+        variantes_list = [
+            {'id': v.id, 'nombre': v.nombre_variante, 'stock': v.cantidad_stock}
+            for v in p.variantes
+        ] if p.variantes else []
+
+        # Si el término buscado coincide directamente con alguna subcategoría con stock, mostrarla también destacada
+        matched_var = None
+        for v in variantes_list:
+            if q_lower in (v['nombre'] or '').lower() and (v['stock'] or 0) > 0:
+                matched_var = v
+                break
+
         resultados.append({
             'id': p.id,
             'nombre': p.nombre,
@@ -442,10 +462,8 @@ def api_maneos_buscar_productos():
             'imei': p.imei or '',
             'tipo_inventario': p.tipo_inventario,
             'stock': p.total_stock,
-            'variantes': [
-                {'id': v.id, 'nombre': v.nombre_variante, 'stock': v.cantidad_stock}
-                for v in p.variantes
-            ] if p.variantes else []
+            'matched_variant': matched_var,
+            'variantes': variantes_list
         })
         if len(resultados) >= 12:
             break
