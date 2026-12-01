@@ -65,12 +65,13 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
         <input type="hidden" name="variant_id" id="variant_id_hidden" value="">
         <div class="row g-3 align-items-end">
-            <div class="col-md-4">
+            <div class="col-md-4 position-relative">
                 <label class="form-label fw-bold text-brand-black small mb-1">Producto a Prestar (SKU o Nombre)</label>
                 <div class="input-group">
-                    <span class="input-group-text bg-light border-0"><i class="fa-solid fa-barcode text-muted"></i></span>
-                    <input type="text" name="sku" id="maneo_sku_input" class="form-control bg-light border-0" autofocus placeholder="Escanea o digita el SKU..." required>
+                    <span class="input-group-text bg-light border-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+                    <input type="text" name="sku" id="maneo_sku_input" class="form-control bg-light border-0" autocomplete="off" autofocus placeholder="Escanea SKU o escribe el nombre..." required>
                 </div>
+                <div id="maneo_autocomplete_list" class="list-group position-absolute w-100 shadow-lg rounded-3 mt-1" style="z-index: 1050; display: none; max-height: 260px; overflow-y: auto;"></div>
             </div>
             <!-- Selector de Subcategoría (aparece dinámicamente) -->
             <div class="col-md-3" id="variant_selector_col" style="display: none;">
@@ -256,32 +257,106 @@
 <!-- Script para cargar subcategorías dinámicamente al digitar el SKU -->
 <script>
     let debounceTimer = null;
+    let searchTimer = null;
+    let activeIndex = -1;
     const skuInput = document.getElementById('maneo_sku_input');
+    const autocompleteList = document.getElementById('maneo_autocomplete_list');
     const variantCol = document.getElementById('variant_selector_col');
     const variantSelect = document.getElementById('variant_selector');
     const variantHidden = document.getElementById('variant_id_hidden');
     const variantStockInfo = document.getElementById('variant_stock_info');
 
     skuInput.addEventListener('input', function() {
+        const q = skuInput.value.trim();
         clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => {
-            const sku = skuInput.value.trim();
-            if (sku.length > 0) {
-                buscarVariantes(sku);
-            } else {
-                ocultarVariantes();
-            }
-        }, 400);
+        clearTimeout(searchTimer);
+
+        if (q.length > 0) {
+            searchTimer = setTimeout(() => buscarProductosAutocomplete(q), 200);
+            debounceTimer = setTimeout(() => buscarVariantes(q), 400);
+        } else {
+            cerrarAutocomplete();
+            ocultarVariantes();
+        }
     });
 
-    // También al presionar Enter (por si usa escáner)
-    skuInput.addEventListener('keypress', function(e) {
+    async function buscarProductosAutocomplete(q) {
+        try {
+            const resp = await fetch(`/maneos/api/buscar_productos?q=${encodeURIComponent(q)}`);
+            if (!resp.ok) return cerrarAutocomplete();
+            const items = await resp.json();
+            if (!items.length) return cerrarAutocomplete();
+
+            activeIndex = -1;
+            autocompleteList.innerHTML = items.map((item, idx) => `
+                <button type="button" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 px-3 border-0 border-bottom" data-index="${idx}" data-sku="${item.sku}">
+                    <div class="text-truncate me-2">
+                        <div class="fw-semibold text-brand-black small text-truncate">${item.nombre}</div>
+                        <small class="text-muted">SKU: ${item.sku}${item.imei ? ' · IMEI: ' + item.imei : ''}</small>
+                    </div>
+                    <span class="badge rounded-pill ${item.stock > 0 ? 'bg-success bg-opacity-10 text-success' : 'bg-danger bg-opacity-10 text-danger'}" style="font-size: 0.7rem;">Stock: ${item.stock}</span>
+                </button>
+            `).join('');
+
+            autocompleteList.querySelectorAll('button').forEach(btn => {
+                btn.addEventListener('click', () => seleccionarProductoAutocomplete(btn.dataset.sku));
+            });
+            autocompleteList.style.display = 'block';
+        } catch (err) {
+            cerrarAutocomplete();
+        }
+    }
+
+    function seleccionarProductoAutocomplete(sku) {
+        skuInput.value = sku;
+        cerrarAutocomplete();
+        buscarVariantes(sku);
+    }
+
+    function cerrarAutocomplete() {
+        autocompleteList.style.display = 'none';
+        autocompleteList.innerHTML = '';
+        activeIndex = -1;
+    }
+
+    skuInput.addEventListener('keydown', function(e) {
+        const buttons = autocompleteList.querySelectorAll('button');
+        if (autocompleteList.style.display === 'block' && buttons.length > 0) {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                activeIndex = (activeIndex + 1) % buttons.length;
+                buttons.forEach((b, i) => b.classList.toggle('active', i === activeIndex));
+                return;
+            }
+            if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                activeIndex = (activeIndex - 1 + buttons.length) % buttons.length;
+                buttons.forEach((b, i) => b.classList.toggle('active', i === activeIndex));
+                return;
+            }
+            if (e.key === 'Enter' && activeIndex >= 0) {
+                e.preventDefault();
+                seleccionarProductoAutocomplete(buttons[activeIndex].dataset.sku);
+                return;
+            }
+            if (e.key === 'Escape') {
+                cerrarAutocomplete();
+                return;
+            }
+        }
         if (e.key === 'Enter') {
             e.preventDefault(); // Detener el submit automático del escáner
+            cerrarAutocomplete();
             const sku = skuInput.value.trim();
             if (sku.length > 0) {
                 buscarVariantesYEnviar(sku);
             }
+        }
+    });
+
+    document.addEventListener('click', function(e) {
+        if (!skuInput.contains(e.target) && !autocompleteList.contains(e.target)) {
+            cerrarAutocomplete();
         }
     });
 

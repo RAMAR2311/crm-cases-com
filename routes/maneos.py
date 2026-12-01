@@ -1,5 +1,6 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash
+from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify
 from flask_login import login_required, current_user
+from sqlalchemy import or_
 from models import db, Product, ProductVariant, Maneo, StockAdjustment, Sale, SaleDetail, SalePayment, obtener_hora_bogota
 from decorators import admin_required
 from utils import safe_int, safe_float
@@ -14,6 +15,40 @@ def index():
     activos = Maneo.query.filter_by(estado='PENDIENTE').order_by(Maneo.fecha_prestamo.desc()).all()
     historial = Maneo.query.filter(Maneo.estado != 'PENDIENTE').order_by(Maneo.fecha_resolucion.desc()).limit(50).all()
     return render_template('maneos/index.html', activos=activos, historial=historial)
+
+@maneos_bp.route('/api/buscar_productos', methods=['GET'])
+@login_required
+def api_buscar_productos():
+    q = request.args.get('q', '').strip()
+    if len(q) < 1:
+        return jsonify([])
+    term = f"%{q}%"
+    productos = Product.query.filter(
+        Product.tipo_inventario.in_(['tienda', 'celulares']),
+        or_(
+            Product.nombre.ilike(term),
+            Product.sku.ilike(term),
+            Product.imei.ilike(term),
+            Product.marca.ilike(term),
+            Product.modelo_celular.ilike(term)
+        )
+    ).order_by(Product.nombre.asc()).limit(20).all()
+
+    resultados = []
+    for p in productos:
+        if '-OLD-' in (p.sku or '') or '-OLD-' in (p.imei or ''):
+            continue
+        resultados.append({
+            'id': p.id,
+            'sku': p.sku or '',
+            'nombre': p.nombre or '',
+            'tipo_inventario': p.tipo_inventario or 'tienda',
+            'stock': p.cantidad_stock or 0,
+            'imei': p.imei or ''
+        })
+        if len(resultados) >= 12:
+            break
+    return jsonify(resultados)
 
 @maneos_bp.route('/prestar', methods=['POST'])
 @login_required

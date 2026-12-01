@@ -1015,7 +1015,7 @@ def caja_visual():
     from routes.externos import obtener_proveedores_registrados
     hoy_bogota = obtener_hora_bogota()
     todos = Product.query.filter(
-        Product.tipo_inventario.in_(['tienda', 'celulares', 'externos'])
+        Product.tipo_inventario.in_(['tienda', 'celulares'])
     ).order_by(Product.nombre.asc()).all()
     # Excluir equipos actualmente prestados en Maneo pendiente y registros históricos archivados (-OLD-)
     productos = [
