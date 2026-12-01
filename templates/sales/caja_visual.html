@@ -71,10 +71,10 @@
                         </div>
                         <div class="mt-2">
                             {% if p.variantes and p.rango_precios %}
-                                {% if p.rango_precios[0] == p.rango_precios[1] %}
-                                    <h5 class="fw-bolder mb-1 fs-6 fs-md-5" style="color: #BE185D;">${{ (p.rango_precios[0])|cop }}</h5>
-                                {% else %}
+                                {% if p.rango_precios is iterable and p.rango_precios is not string %}
                                     <h5 class="fw-bolder mb-1" style="color: #BE185D; font-size: 0.92rem;">${{ (p.rango_precios[0])|cop }} - ${{ (p.rango_precios[1])|cop }}</h5>
+                                {% else %}
+                                    <h5 class="fw-bolder mb-1 fs-6 fs-md-5" style="color: #BE185D;">${{ (p.rango_precios)|cop }}</h5>
                                 {% endif %}
                                 <small class="text-muted" style="font-size: 0.72rem;"><i class="fa-solid fa-layer-group text-secondary"></i> {{ p.variantes|length }} opciones · {{ total_stock }} disp.</small>
                             {% else %}
