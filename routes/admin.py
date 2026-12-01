@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, abort, request, redirect, url_for, flash
+from flask import Blueprint, render_template, abort, request, redirect, url_for, flash, jsonify
 from flask_login import login_required, current_user
 from models import db, Product, ProductVariant, Sale, User, Maneo, SaleDetail, SalePayment, StockAdjustment, Expense, ServerPayment, obtener_hora_bogota
 from sqlalchemy.sql import func
@@ -407,6 +407,51 @@ def maneos_facturar(id):
         flash('Error al facturar el maneo.', 'danger')
 
     return redirect(url_for('admin_bp.maneos'))
+
+@admin_bp.route('/api/maneos/buscar_productos', methods=['GET'])
+@login_required
+def api_maneos_buscar_productos():
+    """Búsqueda en vivo (mínimo 2 caracteres) por Nombre, SKU o IMEI para Consignaciones y Maneos."""
+    q = (request.args.get('q') or '').strip()
+    if len(q) < 2:
+        return jsonify([])
+
+    from sqlalchemy import or_
+    term = f"%{q}%"
+    productos = Product.query.filter(
+        Product.tipo_inventario.in_(['tienda', 'celulares']),
+        or_(
+            Product.nombre.ilike(term),
+            Product.sku.ilike(term),
+            Product.imei.ilike(term),
+            Product.imei2.ilike(term),
+            Product.modelo_celular.ilike(term)
+        )
+    ).order_by(Product.nombre.asc()).limit(20).all()
+
+    resultados = []
+    for p in productos:
+        if '-OLD-' in (p.sku or '') or '-OLD-' in (p.imei or ''):
+            continue
+        if p.total_stock <= 0:
+            continue
+        resultados.append({
+            'id': p.id,
+            'nombre': p.nombre,
+            'sku': p.sku,
+            'imei': p.imei or '',
+            'tipo_inventario': p.tipo_inventario,
+            'stock': p.total_stock,
+            'variantes': [
+                {'id': v.id, 'nombre': v.nombre_variante, 'stock': v.cantidad_stock}
+                for v in p.variantes
+            ] if p.variantes else []
+        })
+        if len(resultados) >= 12:
+            break
+
+    return jsonify(resultados)
+
 
 @admin_bp.route('/maneos/devolver/<int:id>', methods=['POST'])
 @login_required

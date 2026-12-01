@@ -66,12 +66,13 @@
         <input type="hidden" name="variant_id" id="variant_id_hidden" value="">
         <div class="row g-3 align-items-end">
             <div class="col-md-4 position-relative">
-                <label class="form-label fw-bold text-brand-black small mb-1">Producto a Prestar (SKU o Nombre)</label>
+                <label class="form-label fw-bold text-brand-black small mb-1">Producto a Prestar (SKU, IMEI o Nombre)</label>
                 <div class="input-group">
                     <span class="input-group-text bg-light border-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-                    <input type="text" name="sku" id="maneo_sku_input" class="form-control bg-light border-0" autocomplete="off" autofocus placeholder="Escanea SKU o escribe el nombre..." required>
+                    <input type="text" name="sku" id="maneo_sku_input" class="form-control bg-light border-0" autofocus autocomplete="off" placeholder="Escanea SKU o escribe mín. 2 letras del nombre..." required>
                 </div>
-                <div id="maneo_autocomplete_list" class="list-group position-absolute w-100 shadow-lg rounded-3 mt-1" style="z-index: 1050; display: none; max-height: 260px; overflow-y: auto;"></div>
+                <small id="maneo_selected_label" class="text-success fw-semibold d-none mt-1"></small>
+                <div id="maneoSearchDropdown" class="dropdown-menu shadow-lg border-0 w-100 p-0 mt-1 d-none" style="max-height: 300px; overflow-y: auto; z-index: 1050;"></div>
             </div>
             <!-- Selector de Subcategoría (aparece dinámicamente) -->
             <div class="col-md-3" id="variant_selector_col" style="display: none;">
@@ -257,106 +258,98 @@
 <!-- Script para cargar subcategorías dinámicamente al digitar el SKU -->
 <script>
     let debounceTimer = null;
-    let searchTimer = null;
-    let activeIndex = -1;
     const skuInput = document.getElementById('maneo_sku_input');
-    const autocompleteList = document.getElementById('maneo_autocomplete_list');
+    const searchDropdown = document.getElementById('maneoSearchDropdown');
+    const selectedLabel = document.getElementById('maneo_selected_label');
     const variantCol = document.getElementById('variant_selector_col');
     const variantSelect = document.getElementById('variant_selector');
     const variantHidden = document.getElementById('variant_id_hidden');
     const variantStockInfo = document.getElementById('variant_stock_info');
+    let ultimosResultadosManeo = [];
 
     skuInput.addEventListener('input', function() {
-        const q = skuInput.value.trim();
         clearTimeout(debounceTimer);
-        clearTimeout(searchTimer);
-
-        if (q.length > 0) {
-            searchTimer = setTimeout(() => buscarProductosAutocomplete(q), 200);
-            debounceTimer = setTimeout(() => buscarVariantes(q), 400);
-        } else {
-            cerrarAutocomplete();
+        if (selectedLabel) selectedLabel.classList.add('d-none');
+        const q = skuInput.value.trim();
+        if (q.length < 2) {
+            cerrarDropdownManeo();
             ocultarVariantes();
+            return;
+        }
+        debounceTimer = setTimeout(() => {
+            buscarProductosManeoEnVivo(q);
+            buscarVariantes(q);
+        }, 250);
+    });
+
+    async function buscarProductosManeoEnVivo(q) {
+        try {
+            const resp = await fetch(`/admin/api/maneos/buscar_productos?q=${encodeURIComponent(q)}`);
+            if (!resp.ok) return cerrarDropdownManeo();
+            const items = await resp.json();
+            ultimosResultadosManeo = items || [];
+            if (!items || items.length === 0) {
+                searchDropdown.innerHTML = `<div class="p-3 text-center text-muted small">No se encontraron productos disponibles con "${q}"</div>`;
+                searchDropdown.classList.remove('d-none');
+                searchDropdown.classList.add('show');
+                return;
+            }
+            searchDropdown.innerHTML = items.map((p, idx) => `
+                <button type="button" class="dropdown-item py-2 px-3 border-bottom text-wrap" onclick="seleccionarProductoManeo(${idx})">
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+                        <strong class="text-dark small">${p.nombre}</strong>
+                        <span class="badge bg-success bg-opacity-10 text-success border border-success rounded-pill" style="font-size: 0.7rem;">${p.stock} disp.</span>
+                    </div>
+                    <div class="text-muted font-monospace" style="font-size: 0.72rem;">
+                        SKU: ${p.sku}${p.imei ? ` · IMEI: ${p.imei}` : ''}${p.variantes && p.variantes.length ? ` · ${p.variantes.length} subcat.` : ''}
+                    </div>
+                </button>
+            `).join('');
+            searchDropdown.classList.remove('d-none');
+            searchDropdown.classList.add('show');
+        } catch (e) {
+            cerrarDropdownManeo();
+        }
+    }
+
+    window.seleccionarProductoManeo = function(idx) {
+        const p = ultimosResultadosManeo[idx];
+        if (!p) return;
+        skuInput.value = p.sku;
+        if (selectedLabel) {
+            selectedLabel.textContent = `✓ ${p.nombre} (Stock: ${p.stock})`;
+            selectedLabel.classList.remove('d-none');
+        }
+        cerrarDropdownManeo();
+        if (p.variantes && p.variantes.length > 0) {
+            mostrarSelectorVariantes(p.variantes);
+            variantSelect.focus();
+        } else {
+            ocultarVariantes();
+        }
+    };
+
+    function cerrarDropdownManeo() {
+        if (searchDropdown) {
+            searchDropdown.classList.add('d-none');
+            searchDropdown.classList.remove('show');
+        }
+    }
+
+    document.addEventListener('click', function(e) {
+        if (skuInput && searchDropdown && !skuInput.contains(e.target) && !searchDropdown.contains(e.target)) {
+            cerrarDropdownManeo();
         }
     });
 
-    async function buscarProductosAutocomplete(q) {
-        try {
-            const resp = await fetch(`/maneos/api/buscar_productos?q=${encodeURIComponent(q)}`);
-            if (!resp.ok) return cerrarAutocomplete();
-            const items = await resp.json();
-            if (!items.length) return cerrarAutocomplete();
-
-            activeIndex = -1;
-            autocompleteList.innerHTML = items.map((item, idx) => `
-                <button type="button" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 px-3 border-0 border-bottom" data-index="${idx}" data-sku="${item.sku}">
-                    <div class="text-truncate me-2">
-                        <div class="fw-semibold text-brand-black small text-truncate">${item.nombre}</div>
-                        <small class="text-muted">SKU: ${item.sku}${item.imei ? ' · IMEI: ' + item.imei : ''}</small>
-                    </div>
-                    <span class="badge rounded-pill ${item.stock > 0 ? 'bg-success bg-opacity-10 text-success' : 'bg-danger bg-opacity-10 text-danger'}" style="font-size: 0.7rem;">Stock: ${item.stock}</span>
-                </button>
-            `).join('');
-
-            autocompleteList.querySelectorAll('button').forEach(btn => {
-                btn.addEventListener('click', () => seleccionarProductoAutocomplete(btn.dataset.sku));
-            });
-            autocompleteList.style.display = 'block';
-        } catch (err) {
-            cerrarAutocomplete();
-        }
-    }
-
-    function seleccionarProductoAutocomplete(sku) {
-        skuInput.value = sku;
-        cerrarAutocomplete();
-        buscarVariantes(sku);
-    }
-
-    function cerrarAutocomplete() {
-        autocompleteList.style.display = 'none';
-        autocompleteList.innerHTML = '';
-        activeIndex = -1;
-    }
-
-    skuInput.addEventListener('keydown', function(e) {
-        const buttons = autocompleteList.querySelectorAll('button');
-        if (autocompleteList.style.display === 'block' && buttons.length > 0) {
-            if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                activeIndex = (activeIndex + 1) % buttons.length;
-                buttons.forEach((b, i) => b.classList.toggle('active', i === activeIndex));
-                return;
-            }
-            if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                activeIndex = (activeIndex - 1 + buttons.length) % buttons.length;
-                buttons.forEach((b, i) => b.classList.toggle('active', i === activeIndex));
-                return;
-            }
-            if (e.key === 'Enter' && activeIndex >= 0) {
-                e.preventDefault();
-                seleccionarProductoAutocomplete(buttons[activeIndex].dataset.sku);
-                return;
-            }
-            if (e.key === 'Escape') {
-                cerrarAutocomplete();
-                return;
-            }
-        }
+    // También al presionar Enter (por si usa escáner)
+    skuInput.addEventListener('keypress', function(e) {
         if (e.key === 'Enter') {
             e.preventDefault(); // Detener el submit automático del escáner
-            cerrarAutocomplete();
             const sku = skuInput.value.trim();
             if (sku.length > 0) {
                 buscarVariantesYEnviar(sku);
             }
-        }
-    });
-
-    document.addEventListener('click', function(e) {
-        if (!skuInput.contains(e.target) && !autocompleteList.contains(e.target)) {
-            cerrarAutocomplete();
         }
     });
 
