@@ -87,6 +87,31 @@
                         <span class="small text-muted fw-semibold">{{ 'Celular' if es_celular else 'Accesorio' }}</span>
                     </div>
                 {% endif %}
+                <button type="button" class="btn btn-sm btn-light border shadow-sm rounded-pill position-absolute bottom-0 end-0 m-2 px-2 py-1" data-bs-toggle="modal" data-bs-target="#modalSubirFotoCat{{ p.id }}" title="Subir o cambiar foto">
+                    <i class="fa-solid fa-camera text-primary"></i> <span class="small fw-semibold">{{ 'Cambiar' if p.imagen else 'Subir Foto' }}</span>
+                </button>
+            </div>
+            <!-- Modal Subir Foto Catálogo -->
+            <div class="modal fade" id="modalSubirFotoCat{{ p.id }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content rounded-4 border-0 shadow">
+                        <form action="{{ url_for('sales_bp.catalogo_subir_foto', product_id=p.id) }}" method="POST" enctype="multipart/form-data">
+                            <div class="modal-header border-0 pb-0">
+                                <h6 class="modal-title fw-bold"><i class="fa-solid fa-camera text-primary me-2"></i>Foto de {{ p.nombre }}</h6>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                            </div>
+                            <div class="modal-body">
+                                <label class="form-label small fw-bold text-muted">Selecciona o toma una foto</label>
+                                <input type="file" name="imagen" class="form-control" accept="image/*" required>
+                            </div>
+                            <div class="modal-footer border-0 pt-0">
+                                <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">Cancelar</button>
+                                <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">Guardar Foto</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
 
                 <!-- Badges Superiores de Tipo y Disponibilidad -->
                 <div class="position-absolute top-0 start-0 m-3 d-flex flex-wrap gap-1">

@@ -44,9 +44,9 @@
                 {% endfor %}
             {% endif %}
             <div class="col-6 col-md-4 col-xl-3 product-card-container"
-                 data-name="{{ (p.nombre or '')|lower }}"
+                 data-name="{{ (p.nombre or '')|lower }} {% for v in p.variantes %}{{ (v.nombre_variante or '')|lower }} {% endfor %}"
                  data-sku="{{ (p.sku or '')|lower }}"
-                 data-imei="{{ (p.imei or '')|lower }}">
+                 data-imei="{{ (p.imei or '')|lower }} {{ (p.imei2 or '')|lower }}">
                 <div class="card h-100 border-0 shadow-sm cursor-pointer product-card rounded-4 overflow-hidden"
                      data-product="{{ {'id': p.id, 'nombre': p.nombre or '', 'sku': p.sku or '', 'imei': p.imei or '', 'precio_sugerido': (p.precio_sugerido or 0)|float, 'precio_minimo': (p.precio_minimo or 0)|float, 'cantidad_stock': total_stock, 'tipo_inventario': p.tipo_inventario or 'tienda', 'subtipo_externo': p.subtipo_externo or ''}|tojson|forceescape }}"
                      data-variants="{{ vars_data|tojson|forceescape }}"
@@ -70,8 +70,17 @@
                             <small class="text-muted d-block font-monospace text-truncate" style="font-size: 0.7rem;">{{ p.imei if p.imei else p.sku }}</small>
                         </div>
                         <div class="mt-2">
-                            <h5 class="fw-bolder mb-1 fs-6 fs-md-5" style="color: #BE185D;">${{ (p.precio_sugerido or 0)|cop }}</h5>
-                            <small class="text-muted" style="font-size: 0.75rem;"><i class="fa-solid fa-box text-secondary"></i> {{ total_stock }} disp.</small>
+                            {% if p.variantes and p.rango_precios %}
+                                {% if p.rango_precios[0] == p.rango_precios[1] %}
+                                    <h5 class="fw-bolder mb-1 fs-6 fs-md-5" style="color: #BE185D;">${{ (p.rango_precios[0])|cop }}</h5>
+                                {% else %}
+                                    <h5 class="fw-bolder mb-1" style="color: #BE185D; font-size: 0.92rem;">${{ (p.rango_precios[0])|cop }} - ${{ (p.rango_precios[1])|cop }}</h5>
+                                {% endif %}
+                                <small class="text-muted" style="font-size: 0.72rem;"><i class="fa-solid fa-layer-group text-secondary"></i> {{ p.variantes|length }} opciones · {{ total_stock }} disp.</small>
+                            {% else %}
+                                <h5 class="fw-bolder mb-1 fs-6 fs-md-5" style="color: #BE185D;">${{ (p.precio_sugerido or 0)|cop }}</h5>
+                                <small class="text-muted" style="font-size: 0.75rem;"><i class="fa-solid fa-box text-secondary"></i> {{ total_stock }} disp.</small>
+                            {% endif %}
                         </div>
                     </div>
                 </div>

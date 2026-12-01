@@ -1009,6 +1009,40 @@ def catalogo():
     )
 
 
+@sales_bp.route('/catalogo/subir_foto/<int:product_id>', methods=['POST'])
+@login_required
+def catalogo_subir_foto(product_id):
+    """Permite a vendedores y administradores subir o actualizar la foto de un producto desde el Catálogo."""
+    import os
+    from werkzeug.utils import secure_filename
+    from flask import current_app
+
+    prod = Product.query.get_or_404(product_id)
+    if 'imagen' not in request.files:
+        flash('No se seleccionó ninguna imagen.', 'warning')
+        return redirect(request.referrer or url_for('sales_bp.catalogo'))
+
+    file = request.files['imagen']
+    if not file or file.filename == '':
+        flash('Debes seleccionar un archivo de imagen válido.', 'warning')
+        return redirect(request.referrer or url_for('sales_bp.catalogo'))
+
+    try:
+        ext = os.path.splitext(secure_filename(file.filename))[1].lower() or '.jpg'
+        filename = f"prod_{prod.id}_{obtener_hora_bogota().strftime('%Y%m%d%H%M%S')}{ext}"
+        upload_folder = current_app.config['UPLOAD_FOLDER']
+        os.makedirs(upload_folder, exist_ok=True)
+        file.save(os.path.join(upload_folder, filename))
+        prod.imagen = filename
+        db.session.commit()
+        flash(f'📸 Foto de "{prod.nombre}" actualizada exitosamente.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error al subir la imagen: {str(e)}', 'danger')
+
+    return redirect(request.referrer or url_for('sales_bp.catalogo'))
+
+
 @sales_bp.route('/caja_visual', methods=['GET'])
 @login_required
 def caja_visual():
