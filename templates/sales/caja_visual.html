@@ -883,8 +883,13 @@
 
     const ES_ADMIN_CAJA = {{ 'true' if current_user.rol == 'admin' else 'false' }};
 
+    function formatMilesInput(el) {
+        const raw = (el.value || '').replace(/\D/g, '');
+        el.value = raw ? parseInt(raw, 10).toLocaleString('es-CO') : '';
+    }
+
     async function updateCartItemPrice(index, newPrice) {
-        let val = parseFloat(newPrice);
+        let val = parseFloat(String(newPrice).replace(/\./g, '').replace(/,/g, ''));
         if (isNaN(val) || val < 0) val = 0;
         const item = carrito[index];
 
@@ -1145,7 +1150,7 @@
                     </div>
                     <div class="input-group input-group-sm flex-grow-1" style="max-width: 150px;">
                         <span class="input-group-text bg-light text-muted border-0 px-2">$</span>
-                        <input type="number" class="form-control text-end fw-bold border-0 bg-light px-2 text-brand-black" value="${Math.round(item.precio_final)}" onchange="updateCartItemPrice(${index}, this.value)" ${precioInputState}>
+                        <input type="text" inputmode="numeric" class="form-control text-end fw-bold border-0 bg-light px-2 text-brand-black" value="${Math.round(item.precio_final).toLocaleString('es-CO')}" oninput="formatMilesInput(this)" onchange="updateCartItemPrice(${index}, this.value)" ${precioInputState}>
                     </div>
                 </div>
                 ${badgeAutorizacionHtml}
