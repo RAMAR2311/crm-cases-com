@@ -62,7 +62,7 @@ def _ejecutar_procesamiento_venta(data):
                     return jsonify({'error': f"El producto con ID {prod_id} no existe."}), 400
                 if producto_check.tipo_inventario == 'bodega':
                     return jsonify({'error': 'Los productos de Bodega Mayorista no pueden facturarse en la Caja de Tienda.'}), 400
-                if producto_check.tiene_maneo_pendiente:
+                if producto_check.tipo_inventario == 'celulares' and producto_check.tiene_maneo_pendiente:
                     return jsonify({'error': f"El producto '{producto_check.nombre}' se encuentra prestado en Maneo activo y no puede venderse."}), 400
 
                 es_cel = (
