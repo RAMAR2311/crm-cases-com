@@ -838,46 +838,50 @@
     };
 
     function addToCart(productId, variantId, nombre, sku, precio, maxStock, variantName = null, precioMinimo = 0, tipoInv = 'tienda', subtipoExt = '') {
-        let existingIndex = carrito.findIndex(i => i.product_id === productId && i.variant_id === variantId);
-
-        if (existingIndex > -1) {
-            if (carrito[existingIndex].cantidad + 1 > maxStock) {
-                alert('No puedes agregar más de la cantidad disponible en stock.');
-                return;
-            }
-            carrito[existingIndex].cantidad++;
-        } else {
-            if (maxStock <= 0) {
-                alert('No hay stock de este producto.');
-                return;
-            }
-            let nombreMostrar = variantName ? `${nombre} - ${variantName}` : nombre;
-            carrito.push({
-                product_id: productId,
-                variant_id: variantId,
-                nombre: nombreMostrar,
-                sku: sku,
-                tipo_inventario: tipoInv,
-                subtipo_externo: subtipoExt,
-                precio_final: precio,
-                precio_sugerido: precio,
-                precio_minimo: precioMinimo,
-                cantidad: 1,
-                max_stock: maxStock,
-                es_obsequio: false
-            });
+        if (maxStock <= 0) {
+            alert('No hay stock de este producto.');
+            return;
         }
+        const totalEnCarrito = carrito
+            .filter(i => i.product_id === productId && i.variant_id === variantId)
+            .reduce((sum, i) => sum + (i.cantidad || 0), 0);
+
+        if (totalEnCarrito + 1 > maxStock) {
+            alert('No puedes agregar más de la cantidad disponible en stock.');
+            return;
+        }
+
+        let nombreMostrar = variantName ? `${nombre} - ${variantName}` : nombre;
+        carrito.push({
+            product_id: productId,
+            variant_id: variantId,
+            nombre: nombreMostrar,
+            sku: sku,
+            tipo_inventario: tipoInv,
+            subtipo_externo: subtipoExt,
+            precio_final: precio,
+            precio_sugerido: precio,
+            precio_minimo: precioMinimo,
+            cantidad: 1,
+            max_stock: maxStock,
+            es_obsequio: false
+        });
         renderCart();
     }
 
     function updateCartItem(index, qty) {
         let val = parseInt(qty);
         if (isNaN(val) || val < 1) val = 1;
-        if (val > carrito[index].max_stock) {
+        const item = carrito[index];
+        const otrosEnCarrito = carrito
+            .filter((i, idx) => idx !== index && i.product_id === item.product_id && i.variant_id === item.variant_id)
+            .reduce((sum, i) => sum + (i.cantidad || 0), 0);
+        const maxPermitido = Math.max(1, (item.max_stock || 0) - otrosEnCarrito);
+        if (val > maxPermitido) {
             alert('Stock insuficiente.');
-            val = carrito[index].max_stock;
+            val = maxPermitido;
         }
-        carrito[index].cantidad = val;
+        item.cantidad = val;
         renderCart();
     }
 
