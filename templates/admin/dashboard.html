@@ -240,7 +240,7 @@
         </div>
     </div>
 
-    <!-- 4. Tarjeta: Maneos de Mercancía -->
+    <!-- 4. Tarjeta: Maneos de Mercancía (Accesorios vs Celulares) -->
     <div class="col-12 col-sm-6 col-xl-3">
         <div class="card dashboard-kpi-card h-100 p-4 border-0" style="background: radial-gradient(120% 120% at 100% 0%, rgba(254, 243, 199, 0.45) 0%, #FFFFFF 65%); border-color: rgba(251, 191, 36, 0.5) !important;">
             <div class="d-flex justify-content-between align-items-center mb-3">
@@ -249,12 +249,28 @@
                 </div>
                 <span class="badge badge-soft-warning px-3 py-1 rounded-pill">Vecinos</span>
             </div>
-            <h6 class="text-muted fw-bold small text-uppercase mb-1" style="letter-spacing: 0.5px;">Maneos Activos</h6>
-            <h2 class="kpi-metric-number mb-1" style="color: #B45309;">{{ maneos_activos or 0 }} <span class="fs-5 fw-semibold text-muted">docs.</span></h2>
-            <p class="text-muted small mb-0">Préstamos vecinos esperando resolución.</p>
-            <div class="mt-auto pt-4">
-                <a href="{{ url_for('admin_bp.maneos') }}" class="btn btn-outline-warning text-dark w-100 rounded-pill fw-bold shadow-sm py-2">
-                    <i class="fa-solid fa-eye me-2"></i> Ver Maneos
+            <h6 class="text-muted fw-bold small text-uppercase mb-2" style="letter-spacing: 0.5px;">Maneos Activos</h6>
+            <div class="row g-2 mb-2">
+                <div class="col-6">
+                    <div class="p-2 rounded-3 bg-white border text-center">
+                        <small class="d-block text-muted fw-bold" style="font-size: 0.68rem;">ACCESORIOS</small>
+                        <span class="fs-4 fw-bolder text-success">{{ maneos_activos_accesorios or 0 }}</span>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="p-2 rounded-3 bg-white border text-center">
+                        <small class="d-block text-muted fw-bold" style="font-size: 0.68rem;">CELULARES</small>
+                        <span class="fs-4 fw-bolder text-primary">{{ maneos_activos_celulares or 0 }}</span>
+                    </div>
+                </div>
+            </div>
+            <p class="text-muted small mb-0">Préstamos esperando resolución ({{ maneos_activos or 0 }} total).</p>
+            <div class="mt-auto pt-3 d-flex gap-2">
+                <a href="{{ url_for('admin_bp.maneos', tipo='accesorios') }}" class="btn btn-sm btn-outline-success flex-fill rounded-pill fw-bold shadow-sm py-2">
+                    <i class="fa-solid fa-headphones me-1"></i> Accesorios
+                </a>
+                <a href="{{ url_for('admin_bp.maneos', tipo='celulares') }}" class="btn btn-sm btn-outline-primary flex-fill rounded-pill fw-bold shadow-sm py-2">
+                    <i class="fa-solid fa-mobile-screen me-1"></i> Celulares
                 </a>
             </div>
         </div>

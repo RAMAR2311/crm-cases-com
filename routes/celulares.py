@@ -1731,15 +1731,32 @@ def arqueo_nuevo():
         fecha_seleccionada = obtener_hora_bogota().date()
         fecha_str = fecha_seleccionada.strftime('%Y-%m-%d')
 
+    inicio_dt = datetime.combine(fecha_seleccionada, datetime.min.time())
+    fin_dt = datetime.combine(fecha_seleccionada, datetime.max.time())
     ventas_del_dia = Sale.query.filter(
-        db.func.date(Sale.fecha_venta) == fecha_seleccionada,
+        Sale.fecha_venta >= inicio_dt,
+        Sale.fecha_venta <= fin_dt,
         Sale.tipo_venta == 'celulares'
-    ).all()
+    ).order_by(Sale.fecha_venta.asc()).all()
 
     total_efectivo = Decimal('0')
     total_transferencia = Decimal('0')
+    cant_efectivo = 0
+    cant_transferencia = 0
+    total_equipos = 0
+    total_retomas = Decimal('0')
+
     for v in ventas_del_dia:
+        uds_venta = sum((d.cantidad_vendida or 1) for d in v.detalles) if v.detalles else 1
+        total_equipos += uds_venta
+        total_retomas += Decimal(str(v.monto_retoma or 0))
         if v.pagos:
+            tuvo_efectivo = any(p.metodo_pago == 'efectivo' and (p.monto or 0) > 0 for p in v.pagos)
+            tuvo_transf = any(p.metodo_pago != 'efectivo' and (p.monto or 0) > 0 for p in v.pagos)
+            if tuvo_efectivo:
+                cant_efectivo += uds_venta
+            if tuvo_transf:
+                cant_transferencia += uds_venta
             for pago in v.pagos:
                 if pago.metodo_pago == 'efectivo':
                     total_efectivo += pago.monto
@@ -1748,8 +1765,10 @@ def arqueo_nuevo():
         else:
             if v.metodo_pago == 'efectivo':
                 total_efectivo += v.monto_total
+                cant_efectivo += uds_venta
             elif v.metodo_pago in ['transferencia', 'nequi', 'bancolombia', 'daviplata']:
                 total_transferencia += v.monto_total
+                cant_transferencia += uds_venta
 
     arqueo_existente = ArqueoCaja.query.filter_by(fecha_arqueo=fecha_seleccionada, tipo_arqueo='celulares').first()
 
@@ -1784,6 +1803,11 @@ def arqueo_nuevo():
         fecha=fecha_str,
         total_efectivo=total_efectivo,
         total_transferencia=total_transferencia,
+        cant_efectivo=cant_efectivo,
+        cant_transferencia=cant_transferencia,
+        total_equipos=total_equipos,
+        total_retomas=total_retomas,
+        ventas_del_dia=ventas_del_dia,
         arqueo_existente=arqueo_existente
     )
 

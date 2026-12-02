@@ -1,16 +1,36 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
         <h2 class="fw-bolder text-brand-black m-0">
-            <i class="fa-solid fa-handshake-angle text-brand-blue me-2"></i>Consignaciones y Maneos
+            {% if tipo_maneo == 'celulares' %}
+                <i class="fa-solid fa-mobile-screen-button text-primary me-2"></i>Maneos de Celulares
+            {% else %}
+                <i class="fa-solid fa-handshake-angle text-brand-blue me-2"></i>Maneos de Accesorios
+            {% endif %}
         </h2>
-        <small class="text-muted">Control de préstamos de mercancía con tiendas y vecinos aliados</small>
+        <small class="text-muted">
+            {% if tipo_maneo == 'celulares' %}
+                Control de equipos celulares prestados a locales aliados (por IMEI / Referencia)
+            {% else %}
+                Control de préstamos de accesorios con tiendas y vecinos aliados
+            {% endif %}
+        </small>
     </div>
-    <a href="{{ url_for('admin_bp.dashboard') if current_user.rol == 'admin' else url_for('sales_bp.procesar_venta') }}" class="btn btn-outline-secondary rounded-pill px-4 fw-bold shadow-sm">
-        <i class="fa-solid fa-arrow-left me-1"></i> Volver al Menú
-    </a>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="{{ url_for('admin_bp.maneos', tipo='accesorios') }}"
+           class="btn rounded-pill px-3 fw-bold shadow-sm {{ 'btn-success text-white' if tipo_maneo != 'celulares' else 'btn-outline-secondary' }}">
+            <i class="fa-solid fa-headphones me-1"></i> Accesorios
+        </a>
+        <a href="{{ url_for('admin_bp.maneos', tipo='celulares') }}"
+           class="btn rounded-pill px-3 fw-bold shadow-sm {{ 'btn-primary text-white' if tipo_maneo == 'celulares' else 'btn-outline-secondary' }}">
+            <i class="fa-solid fa-mobile-screen-button me-1"></i> Celulares
+        </a>
+        <a href="{{ url_for('admin_bp.dashboard') if current_user.rol == 'admin' else url_for('sales_bp.procesar_venta') }}" class="btn btn-outline-secondary rounded-pill px-4 fw-bold shadow-sm">
+            <i class="fa-solid fa-arrow-left me-1"></i> Volver al Menú
+        </a>
+    </div>
 </div>
 
 <!-- UI: Resumen de Maneos (Tarjetas KPI) -->
@@ -63,13 +83,16 @@
     </div>
     <form method="POST" action="{{ url_for('admin_bp.maneos_prestar') }}" id="formNuevoManeo">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <input type="hidden" name="tipo_maneo" value="{{ tipo_maneo or 'accesorios' }}"/>
         <input type="hidden" name="variant_id" id="variant_id_hidden" value="">
         <div class="row g-3 align-items-end">
             <div class="col-md-4 position-relative">
-                <label class="form-label fw-bold text-brand-black small mb-1">Producto a Prestar (SKU, IMEI o Nombre)</label>
+                <label class="form-label fw-bold text-brand-black small mb-1">
+                    {{ 'Celular a Prestar (IMEI, Marca o Modelo)' if tipo_maneo == 'celulares' else 'Accesorio a Prestar (SKU, Nombre o Subcat.)' }}
+                </label>
                 <div class="input-group">
                     <span class="input-group-text bg-light border-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-                    <input type="text" name="sku" id="maneo_sku_input" class="form-control bg-light border-0" autofocus autocomplete="off" placeholder="Escanea SKU o escribe mín. 2 letras del nombre..." required>
+                    <input type="text" name="sku" id="maneo_sku_input" class="form-control bg-light border-0" autofocus autocomplete="off" placeholder="{{ 'Escanea IMEI o escribe modelo (ej: iPhone 15)...' if tipo_maneo == 'celulares' else 'Escanea SKU o escribe mín. 2 letras del nombre...' }}" required>
                 </div>
                 <small id="maneo_selected_label" class="text-success fw-semibold d-none mt-1"></small>
                 <div id="maneoSearchDropdown" class="dropdown-menu border-0 p-2 mt-2 d-none rounded-4"
@@ -121,7 +144,13 @@
                     <td class="ps-4 text-muted small"><i class="fa-regular fa-clock me-1 text-brand-blue"></i>{{ m.fecha_prestamo.strftime('%d/%m/%Y · %H:%M') if m.fecha_prestamo else 'N/A' }}</td>
                     <td class="fw-bold text-brand-black"><i class="fa-solid fa-store text-muted me-2"></i>{{ m.local_vecino }}</td>
                     <td>
-                        <span class="text-brand-black fw-semibold">{{ m.producto.nombre if m.producto else 'Ítem no disponible' }}</span> <small class="text-muted">({{ m.producto.sku if m.producto else '—' }})</small>
+                        <span class="text-brand-black fw-semibold">{{ m.producto.nombre if m.producto else 'Ítem no disponible' }}</span>
+                        {% if m.producto and m.producto.imei %}
+                            <br><small class="text-primary font-monospace fw-semibold">IMEI: {{ m.producto.imei }}</small>
+                            {% if m.producto.memoria or m.producto.color %}<small class="text-muted ms-1">· {{ m.producto.memoria or '' }} {{ m.producto.color or '' }}</small>{% endif %}
+                        {% else %}
+                            <small class="text-muted">({{ m.producto.sku if m.producto else '—' }})</small>
+                        {% endif %}
                         {% if m.variante %}
                             <br><span class="badge bg-light text-primary border border-primary border-opacity-25 rounded-pill px-2 mt-1" style="font-size: 0.75rem;"><i class="fa-solid fa-layer-group me-1"></i>{{ m.variante.nombre_variante }}</span>
                         {% endif %}
@@ -285,7 +314,7 @@
 
     async function buscarProductosManeoEnVivo(q) {
         try {
-            const resp = await fetch(`/admin/api/maneos/buscar_productos?q=${encodeURIComponent(q)}`);
+            const resp = await fetch(`/admin/api/maneos/buscar_productos?tipo={{ tipo_maneo or 'accesorios' }}&q=${encodeURIComponent(q)}`);
             if (!resp.ok) return cerrarDropdownManeo();
             const items = await resp.json();
             ultimosResultadosManeo = items || [];

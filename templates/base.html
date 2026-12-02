@@ -788,6 +788,17 @@
                                             class="fa-solid fa-timeline text-secondary me-2" style="width:18px;"></i>
                                         Trazabilidad</a>
                                 </li>
+                                <li class="nav-item">
+                                    <a class="nav-link small py-1.5"
+                                        href="{{ url_for('admin_bp.maneos', tipo='accesorios') }}"><i
+                                            class="fa-solid fa-handshake text-success me-2" style="width:18px;"></i>
+                                        Maneos Accesorios</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link small py-1.5" href="/arqueo/nuevo"><i
+                                            class="fa-solid fa-calculator text-warning me-2" style="width:18px;"></i>
+                                        Arqueo Accesorios</a>
+                                </li>
                             </ul>
                         </div>
                     </li>
@@ -847,9 +858,15 @@
                                 </li>
                                 <li class="nav-item">
                                     <a class="nav-link small py-1.5"
+                                        href="{{ url_for('admin_bp.maneos', tipo='celulares') }}"><i
+                                            class="fa-solid fa-handshake text-primary me-2" style="width:18px;"></i>
+                                        Maneos Celulares</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link small py-1.5"
                                         href="{{ url_for('celulares_bp.arqueo_nuevo') }}"><i
                                             class="fa-solid fa-calculator text-brand-blue me-2" style="width:18px;"></i>
-                                        Arqueo</a>
+                                        Arqueo Celulares</a>
                                 </li>
                             </ul>
                         </div>
@@ -891,10 +908,17 @@
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link d-flex align-items-center" href="/admin/maneos">
+                        <a class="nav-link d-flex align-items-center" href="{{ url_for('admin_bp.maneos', tipo='accesorios') }}">
                             <span class="sidebar-icon-badge" style="background: #F0FDF4; color: #16A34A;"><i
                                     class="fa-solid fa-handshake"></i></span>
-                            <span>Maneos</span>
+                            <span>Maneos Accesorios</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link d-flex align-items-center" href="{{ url_for('admin_bp.maneos', tipo='celulares') }}">
+                            <span class="sidebar-icon-badge" style="background: #EFF6FF; color: #2563EB;"><i
+                                    class="fa-solid fa-mobile-screen-button"></i></span>
+                            <span>Maneos Celulares</span>
                         </a>
                     </li>
                     <li class="nav-item">
@@ -909,7 +933,14 @@
                         <a class="nav-link d-flex align-items-center" href="/arqueo/nuevo">
                             <span class="sidebar-icon-badge" style="background: #FFFBEB; color: #D97706;"><i
                                     class="fa-solid fa-calculator"></i></span>
-                            <span>Arqueo</span>
+                            <span>Arqueo Accesorios</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link d-flex align-items-center" href="{{ url_for('celulares_bp.arqueo_nuevo') }}">
+                            <span class="sidebar-icon-badge" style="background: #FDF2F8; color: #DB2777;"><i
+                                    class="fa-solid fa-mobile-screen"></i></span>
+                            <span>Arqueo Celulares</span>
                         </a>
                     </li>
                     <li class="nav-item">
@@ -982,10 +1013,17 @@
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link d-flex align-items-center" href="/admin/maneos">
+                        <a class="nav-link d-flex align-items-center" href="{{ url_for('admin_bp.maneos', tipo='accesorios') }}">
                             <span class="sidebar-icon-badge" style="background: #F0FDF4; color: #16A34A;"><i
                                     class="fa-solid fa-handshake"></i></span>
-                            <span>Maneos</span>
+                            <span>Maneos Accesorios</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link d-flex align-items-center" href="{{ url_for('admin_bp.maneos', tipo='celulares') }}">
+                            <span class="sidebar-icon-badge" style="background: #EFF6FF; color: #2563EB;"><i
+                                    class="fa-solid fa-mobile-screen-button"></i></span>
+                            <span>Maneos Celulares</span>
                         </a>
                     </li>
                 </ul>
@@ -999,7 +1037,7 @@
                         <a class="nav-link d-flex align-items-center" href="/arqueo/nuevo">
                             <span class="sidebar-icon-badge" style="background: #FFFBEB; color: #D97706;"><i
                                     class="fa-solid fa-calculator"></i></span>
-                            <span>Arqueo de Caja</span>
+                            <span>Arqueo Accesorios</span>
                         </a>
                     </li>
                     <li class="nav-item">

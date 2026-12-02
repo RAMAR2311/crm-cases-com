@@ -155,11 +155,13 @@ def facturar(id):
     
     total_venta = precio_unidad * maneo.cantidad
 
-    # Crear la Venta
+    # Crear la Venta en la caja correspondiente
+    tipo_venta_maneo = 'celulares' if (maneo.producto and maneo.producto.tipo_inventario == 'celulares') else 'general'
     nueva_venta = Sale(
         vendedor_id=current_user.id,
         monto_total=total_venta,
-        metodo_pago=metodo_pago
+        metodo_pago=metodo_pago,
+        tipo_venta=tipo_venta_maneo
     )
     db.session.add(nueva_venta)
     db.session.flush()

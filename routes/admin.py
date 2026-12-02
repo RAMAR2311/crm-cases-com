@@ -125,7 +125,10 @@ def dashboard():
         )
     ).count()
 
-    maneos_activos = Maneo.query.filter_by(estado='PENDIENTE').count()
+    pendientes_maneos = Maneo.query.filter_by(estado='PENDIENTE').all()
+    maneos_activos_accesorios = sum(1 for m in pendientes_maneos if not m.producto or m.producto.tipo_inventario != 'celulares')
+    maneos_activos_celulares = sum(1 for m in pendientes_maneos if m.producto and m.producto.tipo_inventario == 'celulares')
+    maneos_activos = len(pendientes_maneos)
     
     # Soporte de Filtro Temporal: Quincenas, Meses, Hoy, etc.
     import calendar
@@ -214,6 +217,8 @@ def dashboard():
                            total_ventas=total_ventas,
                            conteo_ventas=conteo_ventas,
                            maneos_activos=maneos_activos,
+                           maneos_activos_accesorios=maneos_activos_accesorios,
+                           maneos_activos_celulares=maneos_activos_celulares,
                            periodo=periodo,
                            periodo_label=periodo_label,
                            fecha_inicio=fecha_inicio_param,
@@ -222,21 +227,31 @@ def dashboard():
 @admin_bp.route('/maneos')
 @login_required
 def maneos():
-    lista_maneos = Maneo.query.order_by(Maneo.fecha_prestamo.desc()).all()
+    tipo = (request.args.get('tipo') or 'accesorios').strip().lower()
+    if tipo not in ('accesorios', 'celulares'):
+        tipo = 'accesorios'
+
+    todos_maneos = Maneo.query.order_by(Maneo.fecha_prestamo.desc()).all()
+    if tipo == 'celulares':
+        lista_maneos = [m for m in todos_maneos if m.producto and m.producto.tipo_inventario == 'celulares']
+    else:
+        lista_maneos = [m for m in todos_maneos if not m.producto or m.producto.tipo_inventario != 'celulares']
+
     # Priorizar PENDIENTE temporalmente
     lista_maneos.sort(key=lambda m: 0 if m.estado == 'PENDIENTE' else 1)
-    
+
     total_pendientes = sum(1 for m in lista_maneos if m.estado == 'PENDIENTE')
     unidades_prestadas = sum((m.cantidad or 0) for m in lista_maneos if m.estado == 'PENDIENTE')
     locales_activos = len(set(m.local_vecino for m in lista_maneos if m.estado == 'PENDIENTE' and m.local_vecino))
 
     productos = Product.query.order_by(Product.nombre).all()
-    return render_template('admin/maneos.html', 
-                           maneos=lista_maneos, 
+    return render_template('admin/maneos.html',
+                           maneos=lista_maneos,
                            productos=productos,
                            total_pendientes=total_pendientes,
                            unidades_prestadas=unidades_prestadas,
-                           locales_activos=locales_activos)
+                           locales_activos=locales_activos,
+                           tipo_maneo=tipo)
 
 @admin_bp.route('/maneos/prestar', methods=['POST'])
 @login_required
@@ -245,15 +260,26 @@ def maneos_prestar():
     cantidad = safe_int(request.form.get('cantidad'), 0)
     local_vecino = request.form.get('local_vecino')
     variant_id_str = request.form.get('variant_id')
+    tipo_maneo = (request.form.get('tipo_maneo') or 'accesorios').strip().lower()
+    if tipo_maneo not in ('accesorios', 'celulares'):
+        tipo_maneo = 'accesorios'
 
     if not sku:
         flash('Asegúrate de escanear o ingresar un SKU válido.', 'danger')
-        return redirect(url_for('admin_bp.maneos'))
+        return redirect(url_for('admin_bp.maneos', tipo=tipo_maneo))
 
     producto = Product.query.filter_by(sku=sku.strip()).first()
     if not producto:
         flash(f'Error: El producto con SKU "{sku}" no existe en el catálogo.', 'danger')
-        return redirect(url_for('admin_bp.maneos'))
+        return redirect(url_for('admin_bp.maneos', tipo=tipo_maneo))
+
+    es_cel_prod = (producto.tipo_inventario == 'celulares')
+    if tipo_maneo == 'celulares' and not es_cel_prod:
+        flash(f'"{producto.nombre}" es un accesorio. Regístralo en Maneos de Accesorios.', 'warning')
+        return redirect(url_for('admin_bp.maneos', tipo='celulares'))
+    if tipo_maneo == 'accesorios' and es_cel_prod:
+        flash(f'"{producto.nombre}" es un celular. Regístralo en Maneos de Celulares.', 'warning')
+        return redirect(url_for('admin_bp.maneos', tipo='accesorios'))
 
     # Determinar si se seleccionó una variante
     variante = None
@@ -261,15 +287,15 @@ def maneos_prestar():
         variante = ProductVariant.query.get(int(variant_id_str))
         if not variante or variante.product_id != producto.id:
             flash('La subcategoría seleccionada no pertenece a este producto.', 'danger')
-            return redirect(url_for('admin_bp.maneos'))
+            return redirect(url_for('admin_bp.maneos', tipo=tipo_maneo))
         
         if variante.cantidad_stock < cantidad:
             flash(f'Stock insuficiente en la subcategoría "{variante.nombre_variante}" para prestar {cantidad} uds. (Stock actual: {variante.cantidad_stock}).', 'danger')
-            return redirect(url_for('admin_bp.maneos'))
+            return redirect(url_for('admin_bp.maneos', tipo=tipo_maneo))
     else:
         if producto.cantidad_stock < cantidad:
             flash(f'Stock insuficiente para prestar {cantidad} unids. (Stock actual: {producto.cantidad_stock}).', 'danger')
-            return redirect(url_for('admin_bp.maneos'))
+            return redirect(url_for('admin_bp.maneos', tipo=tipo_maneo))
 
     try:
         # Descontar stock de la variante o del producto base
@@ -305,15 +331,16 @@ def maneos_prestar():
         db.session.rollback()
         flash('Error al registrar el maneo. Transacción revertida.', 'danger')
 
-    return redirect(url_for('admin_bp.maneos'))
+    return redirect(url_for('admin_bp.maneos', tipo=tipo_maneo))
 
 @admin_bp.route('/maneos/facturar/<int:id>', methods=['POST'])
 @login_required
 def maneos_facturar(id):
     maneo = Maneo.query.get_or_404(id)
+    tipo_maneo = 'celulares' if (maneo.producto and maneo.producto.tipo_inventario == 'celulares') else 'accesorios'
     if maneo.estado != 'PENDIENTE':
         flash('Este maneo ya fue resuelto.', 'warning')
-        return redirect(url_for('admin_bp.maneos'))
+        return redirect(url_for('admin_bp.maneos', tipo=tipo_maneo))
     
     # Determinar precios según variante o producto base
     if maneo.variante:
@@ -330,13 +357,13 @@ def maneos_facturar(id):
 
     if cantidad_vendida <= 0 or cantidad_vendida > maneo.cantidad:
         flash(f'Operación rechazada: La cantidad vendida ({cantidad_vendida}) es inválida.', 'danger')
-        return redirect(url_for('admin_bp.maneos'))
+        return redirect(url_for('admin_bp.maneos', tipo=tipo_maneo))
 
     precio_limite = precio_costo_ref if current_user.rol == 'admin' else precio_minimo_ref
 
     if float(precio_venta) < float(precio_limite):
         flash(f'Operación rechazada: El precio ingresado (${precio_venta}) es menor al límite autorizado para tu perfil de usuario (${precio_limite}).', 'danger')
-        return redirect(url_for('admin_bp.maneos'))
+        return redirect(url_for('admin_bp.maneos', tipo=tipo_maneo))
 
     try:
         cantidad_no_vendida = maneo.cantidad - cantidad_vendida
@@ -370,11 +397,12 @@ def maneos_facturar(id):
 
         metodo_pago_seleccionado = request.form.get('metodo_pago', 'efectivo')
         
-        # Registrar la venta real del Maneo
+        # Registrar la venta real del Maneo en la caja correspondiente (celulares o general/accesorios)
         nueva_venta = Sale(
             vendedor_id=current_user.id,
             monto_total=(precio_venta * cantidad_vendida),
-            metodo_pago=metodo_pago_seleccionado
+            metodo_pago=metodo_pago_seleccionado,
+            tipo_venta='celulares' if tipo_maneo == 'celulares' else 'general'
         )
         db.session.add(nueva_venta)
         db.session.flush() # forzar DB a darnos un ID para nueva_venta
@@ -406,13 +434,14 @@ def maneos_facturar(id):
         db.session.rollback()
         flash('Error al facturar el maneo.', 'danger')
 
-    return redirect(url_for('admin_bp.maneos'))
+    return redirect(url_for('admin_bp.maneos', tipo=tipo_maneo))
 
 @admin_bp.route('/api/maneos/buscar_productos', methods=['GET'])
 @login_required
 def api_maneos_buscar_productos():
     """Búsqueda en vivo (mínimo 2 caracteres) por Nombre, Subcategoría/Variante, SKU o IMEI para Maneos."""
     q = (request.args.get('q') or '').strip()
+    tipo = (request.args.get('tipo') or '').strip().lower()
     if len(q) < 2:
         return jsonify([])
 
@@ -423,8 +452,15 @@ def api_maneos_buscar_productos():
         ProductVariant.nombre_variante.ilike(term)
     ).exists()
 
+    if tipo == 'celulares':
+        tipos_permitidos = ['celulares']
+    elif tipo == 'accesorios':
+        tipos_permitidos = ['tienda']
+    else:
+        tipos_permitidos = ['tienda', 'celulares']
+
     productos = Product.query.filter(
-        Product.tipo_inventario.in_(['tienda', 'celulares']),
+        Product.tipo_inventario.in_(tipos_permitidos),
         or_(
             Product.nombre.ilike(term),
             Product.sku.ilike(term),
@@ -475,19 +511,20 @@ def api_maneos_buscar_productos():
 @login_required
 def maneos_devolver(id):
     maneo = Maneo.query.get_or_404(id)
+    tipo_maneo = 'celulares' if (maneo.producto and maneo.producto.tipo_inventario == 'celulares') else 'accesorios'
     if maneo.estado != 'PENDIENTE':
         flash('Este maneo ya fue resuelto.', 'warning')
-        return redirect(url_for('admin_bp.maneos'))
+        return redirect(url_for('admin_bp.maneos', tipo=tipo_maneo))
 
     cantidad_devuelta = safe_int(request.form.get('cantidad_devuelta'), maneo.cantidad)
 
     if cantidad_devuelta <= 0:
         flash('La cantidad a devolver debe ser mayor a 0.', 'danger')
-        return redirect(url_for('admin_bp.maneos'))
+        return redirect(url_for('admin_bp.maneos', tipo=tipo_maneo))
 
     if cantidad_devuelta > maneo.cantidad:
         flash(f'No puedes devolver más de {maneo.cantidad} unidades (las que están prestadas).', 'danger')
-        return redirect(url_for('admin_bp.maneos'))
+        return redirect(url_for('admin_bp.maneos', tipo=tipo_maneo))
 
     try:
         # Devolver stock a la variante o al producto base
@@ -530,7 +567,7 @@ def maneos_devolver(id):
         db.session.rollback()
         flash('Error al procesar la devolución.', 'danger')
 
-    return redirect(url_for('admin_bp.maneos'))
+    return redirect(url_for('admin_bp.maneos', tipo=tipo_maneo))
 
 @admin_bp.route('/balance-financiero', methods=['GET', 'POST'])
 @login_required
