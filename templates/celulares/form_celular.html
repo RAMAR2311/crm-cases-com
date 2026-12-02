@@ -94,15 +94,15 @@
                 <div class="row g-3 bg-light rounded-4 p-3 mx-0 border mb-4">
                     <div class="col-md-4">
                         <label class="form-label text-muted fw-bold small mb-1">Precio Costo ($)</label>
-                        <input type="number" step="1" min="0" name="precio_costo" class="form-control fw-bold" value="{{ "%.0f"|format(celular.precio_costo|float) if celular and celular.precio_costo else '' }}" placeholder="0" required>
+                        <input type="text" inputmode="numeric" name="precio_costo" class="form-control fw-bold money-input" value="{{ "%.0f"|format(celular.precio_costo|float) if celular and celular.precio_costo else '' }}" placeholder="0" required>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label text-danger fw-bold small mb-1">Precio Mínimo Autorizado ($)</label>
-                        <input type="number" step="1" min="0" name="precio_minimo" class="form-control fw-bold" value="{{ "%.0f"|format(celular.precio_minimo|float) if celular and celular.precio_minimo else '' }}" placeholder="0" required>
+                        <input type="text" inputmode="numeric" name="precio_minimo" class="form-control fw-bold money-input" value="{{ "%.0f"|format(celular.precio_minimo|float) if celular and celular.precio_minimo else '' }}" placeholder="0" required>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label text-success fw-bold small mb-1">Precio Sugerido de Venta ($)</label>
-                        <input type="number" step="1" min="0" name="precio_sugerido" class="form-control fw-bold" value="{{ "%.0f"|format(celular.precio_sugerido|float) if celular and celular.precio_sugerido else '' }}" placeholder="0" required>
+                        <input type="text" inputmode="numeric" name="precio_sugerido" class="form-control fw-bold money-input" value="{{ "%.0f"|format(celular.precio_sugerido|float) if celular and celular.precio_sugerido else '' }}" placeholder="0" required>
                     </div>
                 </div>
 

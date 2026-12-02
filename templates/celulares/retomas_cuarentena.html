@@ -288,11 +288,11 @@
                                             <div class="row g-3 mb-3">
                                                 <div class="col-6">
                                                     <label class="form-label fw-bold small" style="color: #BE185D;">Precio Mínimo ($) <span class="text-danger">*</span></label>
-                                                    <input type="number" step="1" min="1" name="precio_minimo" class="form-control fw-bolder fs-6" style="color: #BE185D; border-color: #FBCFE8;" placeholder="Ej: 1500000" required>
+                                                    <input type="text" inputmode="numeric" name="precio_minimo" class="form-control fw-bolder fs-6 money-input" style="color: #BE185D; border-color: #FBCFE8;" placeholder="Ej: 1.500.000" required>
                                                 </div>
                                                 <div class="col-6">
                                                     <label class="form-label fw-bold small text-success">Precio Sugerido ($) <span class="text-danger">*</span></label>
-                                                    <input type="number" step="1" min="1" name="precio_sugerido" class="form-control fw-bolder border-success text-success fs-6" placeholder="Ej: 1650000" required>
+                                                    <input type="text" inputmode="numeric" name="precio_sugerido" class="form-control fw-bolder border-success text-success fs-6 money-input" placeholder="Ej: 1.650.000" required>
                                                 </div>
                                             </div>
                                             <div class="mb-0">
@@ -368,7 +368,7 @@
                         </div>
                         <div class="col-md-4">
                             <label class="form-label fw-bold small text-success">Valor Recibido ($) <span class="text-danger">*</span></label>
-                            <input type="number" step="1" min="0" name="valor_recibido" class="form-control fw-bold" required>
+                            <input type="text" inputmode="numeric" name="valor_recibido" class="form-control fw-bold money-input" required>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-bold small">IMEI 1 (Principal) <span class="text-danger">*</span></label>

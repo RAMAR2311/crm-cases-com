@@ -1932,6 +1932,51 @@
     {% endif %}
     <script src="{{ url_for('static', filename='js/celulares_catalogo.js', v=8) }}"></script>
     <script src="{{ url_for('static', filename='js/celulares_catalogo.js', v=9) }}"></script>
+    <script>
+        window.parseCOP = function (val) {
+            if (val === null || val === undefined || val === '') return 0;
+            const clean = String(val).replace(/\./g, '').replace(/[^\d-]/g, '');
+            const num = parseInt(clean, 10);
+            return isNaN(num) ? 0 : num;
+        };
+
+        window.formatMilesInput = function (el) {
+            if (!el) return;
+            const raw = String(el.value || '').replace(/\D/g, '');
+            el.value = raw ? parseInt(raw, 10).toLocaleString('es-CO') : '';
+        };
+
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('.money-input').forEach(function (el) {
+                if (el.value !== '') window.formatMilesInput(el);
+            });
+        });
+
+        document.addEventListener('input', function (e) {
+            if (e.target && e.target.classList && e.target.classList.contains('money-input')) {
+                window.formatMilesInput(e.target);
+            }
+        });
+
+        document.addEventListener('submit', function (e) {
+            if (e.defaultPrevented || !e.target) return;
+            const inputs = e.target.querySelectorAll('.money-input');
+            const backups = [];
+            inputs.forEach(function (el) {
+                backups.push([el, el.value]);
+                if (el.value !== '') {
+                    el.value = el.value.replace(/\./g, '').replace(/\D/g, '');
+                }
+            });
+            setTimeout(function () {
+                backups.forEach(function (pair) {
+                    if (document.body.contains(pair[0]) && pair[0].value !== '') {
+                        window.formatMilesInput(pair[0]);
+                    }
+                });
+            }, 100);
+        }, false);
+    </script>
 </body>
 
 </html>

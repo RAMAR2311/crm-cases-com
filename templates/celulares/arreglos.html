@@ -173,9 +173,9 @@
                                                     <label class="form-label fw-bold small text-danger mb-1">
                                                         2. + Sobrecosto del Arreglo ($) <span class="text-danger">*</span>
                                                     </label>
-                                                    <input type="number" step="1" min="0" name="sobrecosto_arreglo"
-                                                        class="form-control fw-bolder border-danger text-danger"
-                                                        placeholder="Ej: 150000 (0 si no tuvo costo)"
+                                                    <input type="text" inputmode="numeric" name="sobrecosto_arreglo"
+                                                        class="form-control fw-bolder border-danger text-danger money-input"
+                                                        placeholder="Ej: 150.000 (0 si no tuvo costo)"
                                                         value="0"
                                                         oninput="recalcularCostoArreglo({{ r.id }}, {{ (r.valor_recibido or 0)|float }})"
                                                         required>
@@ -192,11 +192,11 @@
                                             <div class="row g-3 mb-3">
                                                 <div class="col-6">
                                                     <label class="form-label fw-bold small" style="color: #BE185D;">3. Precio Mínimo Venta ($) <span class="text-danger">*</span></label>
-                                                    <input type="number" step="1" min="1" name="precio_minimo" class="form-control fw-bolder fs-6" style="color: #BE185D; border-color: #FBCFE8;" placeholder="Ej: 1650000" required>
+                                                    <input type="text" inputmode="numeric" name="precio_minimo" class="form-control fw-bolder fs-6 money-input" style="color: #BE185D; border-color: #FBCFE8;" placeholder="Ej: 1.650.000" required>
                                                 </div>
                                                 <div class="col-6">
                                                     <label class="form-label fw-bold small text-success">4. Precio Sugerido Venta ($) <span class="text-danger">*</span></label>
-                                                    <input type="number" step="1" min="1" name="precio_sugerido" class="form-control fw-bolder border-success text-success fs-6" placeholder="Ej: 1800000" required>
+                                                    <input type="text" inputmode="numeric" name="precio_sugerido" class="form-control fw-bolder border-success text-success fs-6 money-input" placeholder="Ej: 1.800.000" required>
                                                 </div>
                                             </div>
 
@@ -245,7 +245,7 @@ function recalcularCostoArreglo(id, valorBase) {
     const modal = document.getElementById('modalRecibirArreglado' + id);
     if (!modal) return;
     const inp = modal.querySelector('input[name="sobrecosto_arreglo"]');
-    const sobrecosto = parseFloat(inp?.value || '0') || 0;
+    const sobrecosto = parseCOP(inp?.value || '0');
     const total = (parseFloat(valorBase) || 0) + sobrecosto;
     const lbl = document.getElementById('costoTotalLabel' + id);
     if (lbl) {

@@ -657,7 +657,7 @@
                         </div>
                         <div class="input-group input-group-sm mb-2 rounded-3 overflow-hidden border bg-white">
                             <span class="input-group-text bg-white border-0 fw-bold text-muted" style="font-size: 0.78rem;">Paga con: $</span>
-                            <input type="number" id="paga_con_input" class="form-control fw-bold border-0 bg-white fs-6 shadow-none" placeholder="Monto recibido" onkeyup="calcularCambioEfectivo()" onchange="calcularCambioEfectivo()">
+                            <input type="text" inputmode="numeric" id="paga_con_input" class="form-control fw-bold border-0 bg-white fs-6 shadow-none money-input" placeholder="Monto recibido" onkeyup="calcularCambioEfectivo()" onchange="calcularCambioEfectivo()">
                             <button type="button" class="btn btn-link text-muted border-0 px-2" onclick="limpiarPagaCon()" title="Limpiar"><i class="fa-solid fa-xmark"></i></button>
                         </div>
                         <!-- Botones Rápidos de Billetes -->
@@ -758,7 +758,7 @@
                         <label class="form-label fw-bold small text-uppercase text-muted"><i class="fa-solid fa-arrow-down text-danger me-1"></i>Costo de Compra</label>
                         <div class="input-group">
                             <span class="input-group-text bg-light border-0">$</span>
-                            <input type="number" step="1" min="0" id="manual_costo" class="form-control bg-light border-0" placeholder="Pago al vecino" required>
+                            <input type="text" inputmode="numeric" id="manual_costo" class="form-control bg-light border-0 money-input" placeholder="Pago al vecino" required>
                         </div>
                         <small class="form-text text-muted" style="font-size: 0.72rem;">Lo que se paga al otro local</small>
                     </div>
@@ -766,7 +766,7 @@
                         <label class="form-label fw-bold small text-uppercase text-muted"><i class="fa-solid fa-arrow-up text-success me-1"></i>Precio de Venta</label>
                         <div class="input-group">
                             <span class="input-group-text bg-light border-0 text-success fw-bold">$</span>
-                            <input type="number" step="1" min="0" id="manual_precio_venta" class="form-control bg-light border-0" placeholder="Cobro al cliente" required>
+                            <input type="text" inputmode="numeric" id="manual_precio_venta" class="form-control bg-light border-0 money-input" placeholder="Cobro al cliente" required>
                         </div>
                         <small class="form-text text-muted" style="font-size: 0.72rem;">Precio al cliente final</small>
                     </div>
@@ -869,7 +869,7 @@
                     </div>
                     <div class="col-12">
                         <label class="form-label fw-bold small text-success">Valor Recibido a Descontar ($) <span class="text-danger">*</span></label>
-                        <input type="number" id="ret_valor" class="form-control fw-bold fs-5 text-success" min="1" placeholder="0">
+                        <input type="text" inputmode="numeric" id="ret_valor" class="form-control fw-bold fs-5 text-success money-input" placeholder="0">
                     </div>
                     <div class="col-12">
                         <label class="form-label fw-bold small">Observaciones</label>
@@ -963,8 +963,8 @@
         const subtipo = document.getElementById('manual_subtipo') ? document.getElementById('manual_subtipo').value : 'accesorio';
         const proveedor = document.getElementById('manual_proveedor') ? document.getElementById('manual_proveedor').value.trim() : 'Local Externo';
         const nombre = document.getElementById('manual_nombre').value.trim();
-        const costo = parseFloat(document.getElementById('manual_costo').value) || 0;
-        const precioVenta = parseFloat(document.getElementById('manual_precio_venta').value) || 0;
+        const costo = parseCOP(document.getElementById('manual_costo').value);
+        const precioVenta = parseCOP(document.getElementById('manual_precio_venta').value);
         const cantidad = parseInt(document.getElementById('manual_cantidad').value) || 1;
 
         if (!proveedor) return alert('Debes ingresar el proveedor externo.');
@@ -1024,7 +1024,7 @@
         const memoria = document.getElementById('ret_memoria').value.trim();
         const color = document.getElementById('ret_color').value.trim();
         const bateria = document.getElementById('ret_bateria').value.trim();
-        const valor = parseFloat(document.getElementById('ret_valor').value) || 0;
+        const valor = parseCOP(document.getElementById('ret_valor').value);
         const obs = document.getElementById('ret_obs').value.trim();
 
         if (!imei || !marca || !modelo || valor <= 0) {
@@ -1093,7 +1093,7 @@
             pagosMixtos[index].metodo_pago = valor;
         }
         if (campo === 'monto') {
-            pagosMixtos[index].monto = parseFloat(valor) || 0;
+            pagosMixtos[index].monto = parseCOP(valor);
         }
         actualizarSaldoRestante();
     }
@@ -1167,9 +1167,8 @@
                 </select>
                 <div class="input-group input-group-sm" style="flex: 1;">
                     <span class="input-group-text bg-light border">$</span>
-                    <input type="number" class="form-control border shadow-xs text-end fw-bold" placeholder="Monto" value="${pago.monto > 0 ? Math.round(pago.monto) : ''}" 
-                           oninput="actualizarPagoParcial(${index}, 'monto', this.value)" 
-                           step="1" min="0">
+                    <input type="text" inputmode="numeric" class="form-control border shadow-xs text-end fw-bold money-input" placeholder="Monto" value="${pago.monto > 0 ? Math.round(pago.monto).toLocaleString('es-CO') : ''}" 
+                           oninput="actualizarPagoParcial(${index}, 'monto', this.value)">
                 </div>
                 <button type="button" class="btn btn-sm btn-light text-danger border rounded-3 px-2" onclick="eliminarPagoParcial(${index})" title="Quitar este pago">
                     <i class="fa-solid fa-xmark"></i>
@@ -1308,7 +1307,7 @@
         }
 
         if (campo === 'precio_final') {
-            const nuevoPrecio = parseFloat(valor);
+            const nuevoPrecio = parseCOP(valor);
             if (!item.es_obsequio && nuevoPrecio < item.precio_minimo) {
                 const deseaAutorizar = confirm(
                     `⚠️ El precio pactado ($${nuevoPrecio}) es INFERIOR al Precio Mínimo ($${item.precio_minimo}).\n\n¿Deseas generar una Autorización de Precio Especial (PriceApproval) para este producto?`
@@ -1430,12 +1429,12 @@
                     ${item.es_manual ? `
                     <div class="input-group input-group-sm rounded-3 overflow-hidden border">
                         <span class="input-group-text bg-light border-0 fw-bold text-muted">$</span>
-                        <input type="number" step="1" class="form-control text-end border-0 fw-bold pe-2" value="${Math.round(item.precio_final)}" onchange="actualizarItem(${index}, 'precio_final', this.value)" ${precioInputState}>
+                        <input type="text" inputmode="numeric" class="form-control text-end border-0 fw-bold pe-2 money-input" value="${Math.round(item.precio_final).toLocaleString('es-CO')}" onchange="actualizarItem(${index}, 'precio_final', this.value)" ${precioInputState}>
                     </div>
                     ` : `
                     <div class="input-group input-group-sm">
                         <span class="input-group-text bg-light border-end-0 fw-bold text-muted">$</span>
-                        <input type="number" step="1" class="form-control text-end border-start-0 fw-bold pe-2" value="${Math.round(item.precio_final)}" onchange="actualizarItem(${index}, 'precio_final', this.value)" ${precioInputState}>
+                        <input type="text" inputmode="numeric" class="form-control text-end border-start-0 fw-bold pe-2 money-input" value="${Math.round(item.precio_final).toLocaleString('es-CO')}" onchange="actualizarItem(${index}, 'precio_final', this.value)" ${precioInputState}>
                         <button class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split" type="button" data-bs-toggle="dropdown" aria-expanded="false" ${precioInputState}>
                             <span class="visually-hidden">Opciones</span>
                         </button>
@@ -1655,7 +1654,7 @@
         if (!pagaConInput || !box) return;
 
         const granTotal = typeof obtenerGranTotal === 'function' ? obtenerGranTotal() : 0;
-        const pagaCon = parseFloat(pagaConInput.value) || 0;
+        const pagaCon = parseCOP(pagaConInput.value);
 
         if (!pagaConInput.value || pagaCon <= 0) {
             box.innerHTML = `
@@ -1694,6 +1693,7 @@
         } else {
             input.value = monto;
         }
+        formatMilesInput(input);
         calcularCambioEfectivo();
     }
 

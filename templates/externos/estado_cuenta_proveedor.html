@@ -270,7 +270,7 @@
                             <span class="font-monospace fw-bolder fs-5 text-danger">${{ (saldo_pendiente or 0)|cop }}</span>
                         </div>
                         <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold"
-                            onclick="document.getElementById('inputMontoAbonoProv').value = '{{ '%.0f'|format(saldo_pendiente|float) }}'">
+                            onclick="const i=document.getElementById('inputMontoAbonoProv'); i.value='{{ '%.0f'|format(saldo_pendiente|float) }}'; formatMilesInput(i);">
                             Abonar Todo el Saldo
                         </button>
                     </div>
@@ -290,10 +290,10 @@
                     <div class="row g-3 mb-3">
                         <div class="col-7">
                             <label class="form-label fw-bold small text-success">Valor del Abono ($) <span class="text-danger">*</span></label>
-                            <input type="number" step="1" min="1" name="monto" id="inputMontoAbonoProv"
-                                class="form-control fw-bolder border-success text-success fs-5"
+                            <input type="text" inputmode="numeric" name="monto" id="inputMontoAbonoProv"
+                                class="form-control fw-bolder border-success text-success fs-5 money-input"
                                 value="{{ '%.0f'|format(saldo_pendiente|float) if saldo_pendiente > 0 else '' }}"
-                                placeholder="Ej: 50000" required>
+                                placeholder="Ej: 50.000" required>
                         </div>
                         <div class="col-5">
                             <label class="form-label fw-bold small">Método de Pago</label>
@@ -336,6 +336,7 @@ function seleccionarFacturaAbono(sel) {
     const inp = document.getElementById('inputMontoAbonoProv');
     if (inp && saldo && parseFloat(saldo) > 0) {
         inp.value = saldo;
+        formatMilesInput(inp);
     }
 }
 </script>

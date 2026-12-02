@@ -476,21 +476,21 @@
                         <div class="col-md-4">
                             <label class="form-label fw-bold small text-success">Nuevo Precio Sugerido ($) <span
                                     class="text-danger">*</span></label>
-                            <input type="number" step="1" min="0" name="nuevo_precio_sugerido"
+                            <input type="text" inputmode="numeric" name="nuevo_precio_sugerido"
                                 id="masivo_input_sugerido"
-                                class="form-control fw-bolder border-success fs-5 text-success"
-                                placeholder="Ej: 4500000" required>
+                                class="form-control fw-bolder border-success fs-5 text-success money-input"
+                                placeholder="Ej: 4.500.000" required>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label fw-bold small" style="color: #BE185D;">Nuevo Precio Mínimo
                                 ($)</label>
-                            <input type="number" step="1" min="0" name="nuevo_precio_minimo" id="masivo_input_minimo"
-                                class="form-control fw-bold fs-6" style="color: #BE185D;" placeholder="Opcional">
+                            <input type="text" inputmode="numeric" name="nuevo_precio_minimo" id="masivo_input_minimo"
+                                class="form-control fw-bold fs-6 money-input" style="color: #BE185D;" placeholder="Opcional">
                         </div>
                         <div class="col-md-4">
                             <label class="form-label fw-bold small text-muted">Nuevo Costo ($ - Opcional)</label>
-                            <input type="number" step="1" min="0" name="nuevo_precio_costo" id="masivo_input_costo"
-                                class="form-control fw-semibold text-secondary" placeholder="Opcional">
+                            <input type="text" inputmode="numeric" name="nuevo_precio_costo" id="masivo_input_costo"
+                                class="form-control fw-semibold text-secondary money-input" placeholder="Opcional">
                         </div>
                     </div>
                 </div>
@@ -683,9 +683,9 @@
                 document.getElementById('masivo_actual_min').textContent = fmtCOPMasivo(data.precio_minimo);
                 document.getElementById('masivo_actual_sug').textContent = fmtCOPMasivo(data.precio_sugerido);
 
-                if (inpSug) inpSug.value = data.precio_sugerido || '';
-                if (inpMin) inpMin.value = data.precio_minimo || '';
-                if (inpCos) inpCos.value = data.precio_costo || '';
+                if (inpSug) { inpSug.value = data.precio_sugerido || ''; formatMilesInput(inpSug); }
+                if (inpMin) { inpMin.value = data.precio_minimo || ''; formatMilesInput(inpMin); }
+                if (inpCos) { inpCos.value = data.precio_costo || ''; formatMilesInput(inpCos); }
             } else {
                 document.getElementById('masivo_count_badge').textContent = '0 en stock';
                 document.getElementById('masivo_count_badge').className = 'badge bg-secondary rounded-pill px-2.5 py-1 me-1';

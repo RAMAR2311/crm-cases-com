@@ -181,8 +181,8 @@
                                 </label>
                                 <div class="input-group shadow-none">
                                     <span class="input-group-text bg-light border-0 fw-bold text-muted">$</span>
-                                    <input type="number" step="1" min="0" id="base_inicial" name="base_inicial"
-                                        class="form-control border-0 bg-light fw-bold fs-6" placeholder="Ej: 100000"
+                                    <input type="text" inputmode="numeric" id="base_inicial" name="base_inicial"
+                                        class="form-control border-0 bg-light fw-bold fs-6 money-input" placeholder="Ej: 100.000"
                                         required>
                                 </div>
                                 <div class="form-text small text-muted">Monto con el que inició la caja al abrir el
@@ -195,8 +195,8 @@
                                 </label>
                                 <div class="input-group shadow-none">
                                     <span class="input-group-text bg-light border-0 fw-bold text-danger">$-</span>
-                                    <input type="number" step="1" min="0" id="gastos_del_dia" name="gastos_del_dia"
-                                        class="form-control border-0 bg-light fw-bold text-danger fs-6"
+                                    <input type="text" inputmode="numeric" id="gastos_del_dia" name="gastos_del_dia"
+                                        class="form-control border-0 bg-light fw-bold text-danger fs-6 money-input"
                                         value="{{ gastos_automaticos|int if gastos_automaticos else 0 }}" readonly>
                                 </div>
                                 <small class="form-text text-muted">Suma automática de los gastos registrados
@@ -209,9 +209,9 @@
                                 </label>
                                 <div class="input-group shadow-none">
                                     <span class="input-group-text bg-light border-0 fw-bold text-success">$</span>
-                                    <input type="number" step="1" min="0" id="efectivo_fisico_contado"
+                                    <input type="text" inputmode="numeric" id="efectivo_fisico_contado"
                                         name="efectivo_fisico_contado"
-                                        class="form-control border-0 bg-light fw-bold fs-6"
+                                        class="form-control border-0 bg-light fw-bold fs-6 money-input"
                                         placeholder="Dinero físico contado en cajón" required>
                                 </div>
                                 <small class="form-text text-muted">Billetes y monedas contados físicamente al
@@ -344,9 +344,9 @@
 
         function calcularEsperado() {
             if (!inputBaseInicial || !spanEsperado) return;
-            const base = parseFloat(inputBaseInicial.value) || 0;
-            const gastos = parseFloat(inputGastos.value) || 0;
-            const contado = parseFloat(inputFisicoContado ? inputFisicoContado.value : 0) || 0;
+            const base = parseCOP(inputBaseInicial.value);
+            const gastos = parseCOP(inputGastos.value);
+            const contado = parseCOP(inputFisicoContado ? inputFisicoContado.value : 0);
 
             const esperado = (base + totalEfectivo) - gastos - totalCH - totalCelulares;
             spanEsperado.textContent = formatoCOP(esperado);

@@ -176,7 +176,7 @@
                                                                 <span class="input-group-text border-0 bg-light text-success fw-bold">$</span>
                                                                 {% set precio_min = (m.variante.precio_minimo if m.variante and m.variante.precio_minimo is not none else (m.producto.precio_minimo if m.producto and m.producto.precio_minimo is not none else 0)) %}
                                                                 {% set precio_sug = (m.variante.precio_sugerido if m.variante and m.variante.precio_sugerido is not none else (m.producto.precio_sugerido if m.producto and m.producto.precio_sugerido is not none else 0)) %}
-                                                                <input type="number" step="1" min="{{ "%.0f"|format(precio_min|float) }}" class="form-control bg-light border-0" name="precio_venta" value="{{ "%.0f"|format(precio_sug|float) }}" required>
+                                                                <input type="text" inputmode="numeric" class="form-control bg-light border-0 money-input" name="precio_venta" value="{{ "%.0f"|format(precio_sug|float) }}" required>
                                                             </div>
                                                         </div>
                                                     </div>
