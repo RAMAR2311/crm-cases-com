@@ -13,25 +13,96 @@ arqueo_bp = Blueprint('arqueo_bp', __name__)
 def obtener_hora_bogota():
     return datetime.now(pytz.timezone('America/Bogota')).replace(tzinfo=None)
 
+def es_detalle_celular(detalle):
+    if not detalle or not detalle.producto:
+        return False
+    t_inv = (detalle.producto.tipo_inventario or '').lower()
+    sub_ext = (detalle.producto.subtipo_externo or '').lower()
+    return t_inv == 'celulares' or (t_inv == 'externos' and sub_ext == 'celular')
+
+
+def desglosar_venta_por_tipo(venta):
+    """Separa una venta (incluyendo 'mixto') en montos exactos para Accesorios y Celulares."""
+    total_ef = Decimal('0')
+    total_tr = Decimal('0')
+    if venta.pagos:
+        for p in venta.pagos:
+            if (p.metodo_pago or '').lower() == 'efectivo':
+                total_ef += Decimal(str(p.monto or 0))
+            else:
+                total_tr += Decimal(str(p.monto or 0))
+    else:
+        if (venta.metodo_pago or '').lower() == 'efectivo':
+            total_ef = Decimal(str(venta.monto_total or 0))
+        elif (venta.metodo_pago or '').lower() in ['transferencia', 'nequi', 'bancolombia', 'daviplata']:
+            total_tr = Decimal(str(venta.monto_total or 0))
+
+    tipo = getattr(venta, 'tipo_venta', 'general') or 'general'
+    uds_cel = sum((d.cantidad_vendida or 1) for d in venta.detalles if es_detalle_celular(d))
+
+    if tipo == 'general':
+        return {
+            'efectivo_acc': total_ef, 'transf_acc': total_tr, 'total_acc': total_ef + total_tr,
+            'efectivo_cel': Decimal('0'), 'transf_cel': Decimal('0'), 'total_cel': Decimal('0'),
+            'uds_cel': 0,
+        }
+    if tipo == 'celulares':
+        uds = uds_cel if uds_cel > 0 else (sum((d.cantidad_vendida or 1) for d in venta.detalles) if venta.detalles else 1)
+        return {
+            'efectivo_acc': Decimal('0'), 'transf_acc': Decimal('0'), 'total_acc': Decimal('0'),
+            'efectivo_cel': total_ef, 'transf_cel': total_tr, 'total_cel': total_ef + total_tr,
+            'uds_cel': uds,
+        }
+
+    sub_cel = sum((Decimal(str(d.precio_venta_final or 0)) * (d.cantidad_vendida or 1)) for d in venta.detalles if es_detalle_celular(d))
+    sub_acc = sum((Decimal(str(d.precio_venta_final or 0)) * (d.cantidad_vendida or 1)) for d in venta.detalles if not es_detalle_celular(d))
+    retoma = Decimal(str(venta.monto_retoma or 0))
+
+    net_cel = max(Decimal('0'), sub_cel - retoma)
+    rem_ret = max(Decimal('0'), retoma - sub_cel)
+    net_acc = max(Decimal('0'), sub_acc - rem_ret)
+    total_neto = total_ef + total_tr
+
+    if total_neto <= 0:
+        return {
+            'efectivo_acc': Decimal('0'), 'transf_acc': Decimal('0'), 'total_acc': Decimal('0'),
+            'efectivo_cel': Decimal('0'), 'transf_cel': Decimal('0'), 'total_cel': Decimal('0'),
+            'uds_cel': uds_cel,
+        }
+
+    denom = net_cel + net_acc
+    ratio_cel = (net_cel / denom) if denom > 0 else Decimal('0')
+    target_cel = min(total_neto, net_cel)
+
+    ef_cel = min(total_ef, (total_ef * ratio_cel).quantize(Decimal('1')))
+    tr_cel = target_cel - ef_cel
+    if tr_cel > total_tr:
+        tr_cel = total_tr
+        ef_cel = target_cel - tr_cel
+    elif tr_cel < 0:
+        tr_cel = Decimal('0')
+        ef_cel = min(total_ef, target_cel)
+
+    ef_acc = total_ef - ef_cel
+    tr_acc = total_tr - tr_cel
+
+    return {
+        'efectivo_acc': ef_acc, 'transf_acc': tr_acc, 'total_acc': ef_acc + tr_acc,
+        'efectivo_cel': ef_cel, 'transf_cel': tr_cel, 'total_cel': ef_cel + tr_cel,
+        'uds_cel': uds_cel,
+    }
+
+
 def calcular_totales_dia(ventas_del_dia):
-    """Calcula los totales de efectivo y transferencias del día.
-    Usa SalePayment si está disponible, de lo contrario usa metodo_pago legacy."""
+    """Calcula los totales de efectivo y transferencias del día para Accesorios (desglosando ventas mixtas)."""
     total_efectivo = Decimal('0')
     total_transferencia = Decimal('0')
-    
+
     for v in ventas_del_dia:
-        if v.pagos:  # Ventas nuevas con tabla sale_payments
-            for pago in v.pagos:
-                if pago.metodo_pago == 'efectivo':
-                    total_efectivo += pago.monto
-                else:  # nequi, bancolombia, daviplata, transferencia
-                    total_transferencia += pago.monto
-        else:  # Retrocompatibilidad con ventas antiguas
-            if v.metodo_pago == 'efectivo':
-                total_efectivo += v.monto_total
-            elif v.metodo_pago in ['transferencia', 'nequi', 'bancolombia', 'daviplata']:
-                total_transferencia += v.monto_total
-    
+        d = desglosar_venta_por_tipo(v)
+        total_efectivo += d['efectivo_acc']
+        total_transferencia += d['transf_acc']
+
     return total_efectivo, total_transferencia
 
 def procesar_unidades_ch(ventas):
@@ -138,7 +209,7 @@ def nuevo():
     ventas_del_dia = Sale.query.filter(
         Sale.fecha_venta >= inicio_dt,
         Sale.fecha_venta <= fin_dt,
-        Sale.tipo_venta == 'general'
+        Sale.tipo_venta.in_(['general', 'mixto'])
     ).all()
     total_efectivo, total_transferencia = calcular_totales_dia(ventas_del_dia)
 
@@ -301,7 +372,7 @@ def reporte():
     ventas_query = Sale.query.filter(
         db.func.date(Sale.fecha_venta) >= fecha_inicio,
         db.func.date(Sale.fecha_venta) <= fecha_fin,
-        Sale.tipo_venta == 'general'
+        Sale.tipo_venta.in_(['general', 'mixto'])
     )
     
     ventas_periodo = ventas_query.order_by(Sale.fecha_venta.asc()).all()

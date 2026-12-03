@@ -1736,8 +1736,10 @@ def arqueo_nuevo():
     ventas_del_dia = Sale.query.filter(
         Sale.fecha_venta >= inicio_dt,
         Sale.fecha_venta <= fin_dt,
-        Sale.tipo_venta == 'celulares'
+        Sale.tipo_venta.in_(['celulares', 'mixto'])
     ).order_by(Sale.fecha_venta.asc()).all()
+
+    from routes.arqueo import desglosar_venta_por_tipo
 
     total_efectivo = Decimal('0')
     total_transferencia = Decimal('0')
@@ -1747,28 +1749,16 @@ def arqueo_nuevo():
     total_retomas = Decimal('0')
 
     for v in ventas_del_dia:
-        uds_venta = sum((d.cantidad_vendida or 1) for d in v.detalles) if v.detalles else 1
+        desg = desglosar_venta_por_tipo(v)
+        uds_venta = desg['uds_cel']
         total_equipos += uds_venta
         total_retomas += Decimal(str(v.monto_retoma or 0))
-        if v.pagos:
-            tuvo_efectivo = any(p.metodo_pago == 'efectivo' and (p.monto or 0) > 0 for p in v.pagos)
-            tuvo_transf = any(p.metodo_pago != 'efectivo' and (p.monto or 0) > 0 for p in v.pagos)
-            if tuvo_efectivo:
-                cant_efectivo += uds_venta
-            if tuvo_transf:
-                cant_transferencia += uds_venta
-            for pago in v.pagos:
-                if pago.metodo_pago == 'efectivo':
-                    total_efectivo += pago.monto
-                else:
-                    total_transferencia += pago.monto
-        else:
-            if v.metodo_pago == 'efectivo':
-                total_efectivo += v.monto_total
-                cant_efectivo += uds_venta
-            elif v.metodo_pago in ['transferencia', 'nequi', 'bancolombia', 'daviplata']:
-                total_transferencia += v.monto_total
-                cant_transferencia += uds_venta
+        total_efectivo += desg['efectivo_cel']
+        total_transferencia += desg['transf_cel']
+        if desg['efectivo_cel'] > 0:
+            cant_efectivo += uds_venta
+        if desg['transf_cel'] > 0:
+            cant_transferencia += uds_venta
 
     arqueo_existente = ArqueoCaja.query.filter_by(fecha_arqueo=fecha_seleccionada, tipo_arqueo='celulares').first()
 
@@ -1847,7 +1837,7 @@ def arqueo_reporte():
     ventas_periodo = Sale.query.filter(
         db.func.date(Sale.fecha_venta) >= fecha_inicio,
         db.func.date(Sale.fecha_venta) <= fecha_fin,
-        Sale.tipo_venta == 'celulares'
+        Sale.tipo_venta.in_(['celulares', 'mixto'])
     ).order_by(Sale.fecha_venta.asc()).all()
 
     fecha_generacion = obtener_hora_bogota().strftime('%Y-%m-%d %H:%M')

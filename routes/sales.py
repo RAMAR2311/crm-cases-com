@@ -49,13 +49,14 @@ def _ejecutar_procesamiento_venta(data):
             except ValueError:
                 pass
 
-        tipo_venta_detectado = None
+        tiene_celular_en_venta = False
+        tiene_accesorio_pagado = False
         for item in items:
             es_manual = item.get('es_manual', False)
             es_obsequio_item = item.get('es_obsequio', False)
 
             if es_manual:
-                tipo_item = 'general'
+                es_cel = False
             else:
                 prod_id = item.get('product_id')
                 producto_check = Product.query.get(prod_id)
@@ -70,15 +71,18 @@ def _ejecutar_procesamiento_venta(data):
                     producto_check.tipo_inventario == 'celulares'
                     or (producto_check.tipo_inventario == 'externos' and producto_check.subtipo_externo == 'celular')
                 )
-                tipo_item = 'celulares' if es_cel else 'general'
 
-            if not es_obsequio_item:
-                if tipo_venta_detectado is None:
-                    tipo_venta_detectado = tipo_item
-                elif tipo_venta_detectado != tipo_item:
-                    return jsonify({'error': 'No se pueden mezclar celulares con accesorios en la misma venta. Por favor, realice transacciones separadas para no descuadrar los arqueos. (Nota: Si es un obsequio, primero márcalo como regalo)'}), 400
+            if es_cel:
+                tiene_celular_en_venta = True
+            elif not es_obsequio_item:
+                tiene_accesorio_pagado = True
 
-        tipo_venta_detectado = tipo_venta_detectado or 'general'
+        if tiene_celular_en_venta and tiene_accesorio_pagado:
+            tipo_venta_detectado = 'mixto'
+        elif tiene_celular_en_venta:
+            tipo_venta_detectado = 'celulares'
+        else:
+            tipo_venta_detectado = 'general'
 
         # Validar Retoma si viene en el payload
         monto_retoma_dec = Decimal('0.00')
@@ -347,8 +351,8 @@ def _ejecutar_procesamiento_venta(data):
             if abs(total_pagos - monto_total_neto) > Decimal('0.01'):
                 raise ValueError(f"La suma de los pagos (${total_pagos:,.0f}) no coincide con el total a pagar tras retoma (${monto_total_neto:,.0f}).")
 
-        # Guardar datos del cliente (Obligatorio en ventas de celulares: Nombre, Dirección, Celular y Cédula)
-        if tipo_venta_detectado == 'celulares':
+        # Guardar datos del cliente (Obligatorio cuando incluye celulares: Nombre, Dirección, Celular y Cédula)
+        if tipo_venta_detectado in ('celulares', 'mixto'):
             if not cliente_data or not isinstance(cliente_data, dict):
                 raise ValueError("Para facturar un celular es obligatorio registrar los datos del cliente (Nombre, Cédula, Celular y Dirección).")
             nombre_cli = (cliente_data.get('nombre') or '').strip()

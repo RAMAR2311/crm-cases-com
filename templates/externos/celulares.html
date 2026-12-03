@@ -196,7 +196,11 @@
                             <button type="button"
                                 class="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-1 fw-bold text-nowrap"
                                 style="font-size: 0.72rem;"
-                                onclick="abrirModalEliminarCelExt({{ c.id }}, {{ c.nombre|tojson }}, {{ (c.imei or c.sku)|tojson }}, {{ (sale_id_asoc or 0)|tojson }})"
+                                data-prod-id="{{ c.id }}"
+                                data-prod-nombre="{{ c.nombre }}"
+                                data-prod-ref="{{ c.imei or c.sku }}"
+                                data-sale-id="{{ sale_id_asoc or 0 }}"
+                                onclick="abrirModalEliminarCelExt(this)"
                                 title="Eliminar Celular Externo y su Factura">
                                 <i class="fa-solid fa-trash-can me-1"></i> Eliminar
                             </button>
@@ -261,15 +265,20 @@
 </div>
 
 <script>
-    function abrirModalEliminarCelExt(prodId, nombre, refCode, saleId) {
+    function abrirModalEliminarCelExt(btn) {
+        const prodId = btn.getAttribute('data-prod-id');
+        const nombre = btn.getAttribute('data-prod-nombre') || 'Celular Externo';
+        const refCode = btn.getAttribute('data-prod-ref') || 'N/A';
+        const saleId = Number(btn.getAttribute('data-sale-id') || 0);
+
         document.getElementById('formEliminarCelExt').action = `/externos/eliminar/${prodId}`;
-        document.getElementById('delCelExtNombre').textContent = nombre || 'Celular Externo';
-        document.getElementById('delCelExtRef').textContent = `Ref / IMEI: ${refCode || 'N/A'}`;
+        document.getElementById('delCelExtNombre').textContent = nombre;
+        document.getElementById('delCelExtRef').textContent = `Ref / IMEI: ${refCode}`;
         document.getElementById('delCelExtPin').value = '';
 
         const aviso = document.getElementById('delCelExtFacturaAviso');
         const texto = document.getElementById('delCelExtFacturaTexto');
-        if (saleId && Number(saleId) > 0) {
+        if (saleId > 0) {
             const ticketFmt = String(saleId).padStart(5, '0');
             texto.textContent = `Al eliminar este equipo también se eliminará permanentemente su factura asociada (Ticket #${ticketFmt}).`;
             aviso.classList.remove('d-none');
