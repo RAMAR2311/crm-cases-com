@@ -1,5 +1,6 @@
-from flask import Blueprint, request, jsonify, flash, redirect, render_template, abort, url_for
+from flask import Blueprint, request, jsonify, flash, redirect, render_template, abort, url_for, current_app
 from flask_login import login_required, current_user
+from itsdangerous import URLSafeSerializer, BadSignature
 from models import (
     db, Product, ProductVariant, Sale, SaleDetail, SalePayment,
     SaleClient, Expense, StockAdjustment, Retoma, PriceApproval,
@@ -361,11 +362,11 @@ def _ejecutar_procesamiento_venta(data):
             nombre_cli = (cliente_data.get('nombre') or '').strip()
             doc_cli = (cliente_data.get('documento') or '').strip()
             tel_cli = (cliente_data.get('telefono') or '').strip()
-            if nombre_cli and doc_cli:
+            if (nombre_cli and doc_cli) or tel_cli:
                 cliente = SaleClient(
                     sale_id=nueva_venta.id,
-                    nombre=nombre_cli,
-                    documento=doc_cli,
+                    nombre=nombre_cli or 'Cliente General',
+                    documento=doc_cli or 'N/A',
                     telefono=tel_cli or 'N/A',
                     direccion=(cliente_data.get('direccion') or '').strip() or None,
                     email=(cliente_data.get('email') or '').strip() or None
@@ -374,13 +375,15 @@ def _ejecutar_procesamiento_venta(data):
 
         db.session.commit()
 
+        token_ticket = generar_token_ticket(nueva_venta.id)
         return jsonify({
             'success': True,
             'message': 'Venta registrada e inventario descontado con éxito.',
             'sale_id': nueva_venta.id,
             'retoma_id': nueva_retoma.id if nueva_retoma else None,
             'total': str(monto_total_neto),
-            'monto_retoma': str(monto_retoma_dec)
+            'monto_retoma': str(monto_retoma_dec),
+            'public_ticket_url': url_for('sales_bp.ver_ticket_publico', token=token_ticket, _external=True)
         }), 201
 
     except ValueError as val_err:
@@ -655,11 +658,47 @@ def resolver_aprobacion_precio(id):
 # TICKET, HISTORIAL, VENTAS DE HOY Y CAJA RÁPIDA VISUAL
 # ══════════════════════════════════════════════════════════════════════════
 
+def generar_token_ticket(sale_id):
+    s = URLSafeSerializer(current_app.config['SECRET_KEY'], salt='sale-ticket-public-v1')
+    return s.dumps({'sale_id': int(sale_id)})
+
+
+def verificar_token_ticket(token):
+    s = URLSafeSerializer(current_app.config['SECRET_KEY'], salt='sale-ticket-public-v1')
+    try:
+        data = s.loads(token)
+        return int(data.get('sale_id'))
+    except (BadSignature, TypeError, ValueError):
+        return None
+
+
 @sales_bp.route('/recibo/<int:sale_id>', methods=['GET'])
 @login_required
 def imprimir_ticket(sale_id):
     venta = Sale.query.get_or_404(sale_id)
-    return render_template('sales/ticket.html', venta=venta)
+    token = generar_token_ticket(venta.id)
+    public_ticket_path = url_for('sales_bp.ver_ticket_publico', token=token)
+    return render_template(
+        'sales/ticket.html',
+        venta=venta,
+        es_vista_publica=False,
+        public_ticket_path=public_ticket_path
+    )
+
+
+@sales_bp.route('/factura/<string:token>', methods=['GET'])
+def ver_ticket_publico(token):
+    sale_id = verificar_token_ticket(token)
+    if not sale_id:
+        abort(404)
+    venta = Sale.query.get_or_404(sale_id)
+    public_ticket_path = url_for('sales_bp.ver_ticket_publico', token=token)
+    return render_template(
+        'sales/ticket.html',
+        venta=venta,
+        es_vista_publica=True,
+        public_ticket_path=public_ticket_path
+    )
 
 
 @sales_bp.route('/historial', methods=['GET'])

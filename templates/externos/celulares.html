@@ -95,13 +95,17 @@
                     <th class="text-end">COSTO PROV.</th>
                     <th class="text-end">PRECIO VENTA</th>
                     <th class="text-end">UTILIDAD</th>
-                    <th class="text-center pe-4">PAGO A PROVEEDOR</th>
+                    <th class="text-center {{ 'pe-4' if current_user.rol != 'admin' else '' }}">PAGO A PROVEEDOR</th>
+                    {% if current_user.rol == 'admin' %}
+                    <th class="text-center pe-4">ACCIONES</th>
+                    {% endif %}
                 </tr>
             </thead>
             <tbody>
                 {% for c in celulares_externos %}
                 {% set inv = facturas_map.get(c.id) if facturas_map is defined else None %}
                 {% set det_venta = c.detalles_venta[0] if c.detalles_venta else None %}
+                {% set sale_id_asoc = det_venta.sale_id if (det_venta and det_venta.sale_id) else (inv.sale_id if (inv and inv.sale_id) else None) %}
                 {% set precio_v = (det_venta.precio_venta_final if det_venta else c.precio_sugerido) or 0 %}
                 {% set costo_p = c.precio_costo or 0 %}
                 {% set utilidad = (precio_v|float) - (costo_p|float) %}
@@ -147,7 +151,7 @@
                     <td class="text-end font-monospace text-danger fw-bold">${{ costo_p|cop }}</td>
                     <td class="text-end font-monospace text-brand-black fw-bolder">${{ precio_v|cop }}</td>
                     <td class="text-end font-monospace text-success fw-bolder">+${{ utilidad|cop }}</td>
-                    <td class="text-center pe-4">
+                    <td class="text-center {{ 'pe-4' if current_user.rol != 'admin' else '' }}">
                         {% if inv %}
                         {% if inv.estado == 'PAGADO' %}
                         <span class="badge badge-soft-success rounded-pill px-3 py-1.5">
@@ -173,10 +177,36 @@
                         <span class="text-muted small">—</span>
                         {% endif %}
                     </td>
+                    {% if current_user.rol == 'admin' %}
+                    <td class="text-center pe-4">
+                        <div class="d-flex align-items-center justify-content-center gap-1 flex-nowrap">
+                            {% if sale_id_asoc %}
+                            <a href="{{ url_for('sales_bp.imprimir_ticket', sale_id=sale_id_asoc) }}" target="_blank"
+                                class="btn btn-sm btn-outline-primary rounded-pill px-2.5 py-1 fw-bold text-nowrap"
+                                style="font-size: 0.72rem;" title="Ver Factura de Venta">
+                                <i class="fa-solid fa-file-invoice me-1"></i> Ver Factura
+                            </a>
+                            {% else %}
+                            <button type="button"
+                                class="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-1 fw-bold text-nowrap"
+                                style="font-size: 0.72rem;" disabled title="Este equipo aún no ha sido facturado">
+                                <i class="fa-solid fa-file-invoice me-1"></i> Sin Factura
+                            </button>
+                            {% endif %}
+                            <button type="button"
+                                class="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-1 fw-bold text-nowrap"
+                                style="font-size: 0.72rem;"
+                                onclick="abrirModalEliminarCelExt({{ c.id }}, {{ c.nombre|tojson }}, {{ (c.imei or c.sku)|tojson }}, {{ (sale_id_asoc or 0)|tojson }})"
+                                title="Eliminar Celular Externo y su Factura">
+                                <i class="fa-solid fa-trash-can me-1"></i> Eliminar
+                            </button>
+                        </div>
+                    </td>
+                    {% endif %}
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="8" class="text-center py-5 text-muted">
+                    <td colspan="{{ 9 if current_user.rol == 'admin' else 8 }}" class="text-center py-5 text-muted">
                         <i class="fa-solid fa-mobile-retro fs-1 mb-3 text-brand-pink d-block"></i>
                         <h6 class="fw-bold text-dark">No hay celulares externos registrados en el historial</h6>
                         <small>Cuando agregues un <strong>+ Cel Ext.</strong> desde la Caja aparecerá automáticamente
@@ -188,4 +218,69 @@
         </table>
     </div>
 </div>
+
+{% if current_user.rol == 'admin' %}
+<!-- Modal Confirmación PIN para Eliminar Celular Externo y su Factura -->
+<div class="modal fade" id="modalEliminarCelExt" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-0 text-white" style="background: linear-gradient(135deg, #DC2626 0%, #991B1B 100%);">
+                <h5 class="modal-title fw-bold">
+                    <i class="fa-solid fa-triangle-exclamation me-2"></i> Eliminar Celular Externo
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form method="POST" id="formEliminarCelExt" action="">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-body p-4">
+                    <div class="p-3 rounded-3 bg-light border mb-3">
+                        <div class="fw-bold text-brand-black" id="delCelExtNombre">—</div>
+                        <small class="text-muted font-monospace" id="delCelExtRef">—</small>
+                    </div>
+                    <div id="delCelExtFacturaAviso" class="alert alert-danger border-0 py-2 small fw-semibold mb-3 d-none">
+                        <i class="fa-solid fa-receipt me-1"></i>
+                        <span id="delCelExtFacturaTexto"></span>
+                    </div>
+                    <label for="delCelExtPin" class="form-label fw-bold text-dark small">
+                        <i class="fa-solid fa-key text-danger me-1"></i> Ingresa el PIN de confirmación para continuar:
+                    </label>
+                    <input type="password" name="pin" id="delCelExtPin" inputmode="numeric"
+                        class="form-control form-control-lg text-center fw-bold border-2 border-danger rounded-3"
+                        placeholder="••••" maxlength="10" required autocomplete="off"
+                        style="letter-spacing: 6px; font-size: 1.4rem;">
+                </div>
+                <div class="modal-footer border-0 bg-light">
+                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold">
+                        <i class="fa-solid fa-trash-can me-1"></i> Confirmar Eliminación
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function abrirModalEliminarCelExt(prodId, nombre, refCode, saleId) {
+        document.getElementById('formEliminarCelExt').action = `/externos/eliminar/${prodId}`;
+        document.getElementById('delCelExtNombre').textContent = nombre || 'Celular Externo';
+        document.getElementById('delCelExtRef').textContent = `Ref / IMEI: ${refCode || 'N/A'}`;
+        document.getElementById('delCelExtPin').value = '';
+
+        const aviso = document.getElementById('delCelExtFacturaAviso');
+        const texto = document.getElementById('delCelExtFacturaTexto');
+        if (saleId && Number(saleId) > 0) {
+            const ticketFmt = String(saleId).padStart(5, '0');
+            texto.textContent = `Al eliminar este equipo también se eliminará permanentemente su factura asociada (Ticket #${ticketFmt}).`;
+            aviso.classList.remove('d-none');
+        } else {
+            aviso.classList.add('d-none');
+        }
+
+        const modalEl = document.getElementById('modalEliminarCelExt');
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        setTimeout(() => document.getElementById('delCelExtPin')?.focus(), 250);
+    }
+</script>
+{% endif %}
 {% endblock %}

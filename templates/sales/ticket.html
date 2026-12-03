@@ -85,6 +85,95 @@
             background: var(--silver-bg);
         }
 
+        .btn-whatsapp-main {
+            background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
+            color: #FFFFFF;
+            box-shadow: 0 6px 16px rgba(18, 140, 126, 0.35);
+        }
+
+        .btn-whatsapp-main:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(18, 140, 126, 0.45);
+        }
+
+        .whatsapp-bar {
+            width: 100%;
+            max-width: 400px;
+            background: #FFFFFF;
+            border: 1px solid var(--silver-border);
+            border-radius: 14px;
+            padding: 12px 14px;
+            margin-bottom: 14px;
+            box-shadow: 0 8px 22px rgba(15, 23, 42, 0.22);
+        }
+
+        .whatsapp-bar-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--ink-dark);
+        }
+
+        .whatsapp-badge-reg {
+            background: #DCFCE7;
+            color: #166534;
+            padding: 2px 8px;
+            border-radius: 50px;
+            font-size: 0.68rem;
+            font-weight: 800;
+        }
+
+        .whatsapp-bar-controls {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .whatsapp-phone-input {
+            flex: 1;
+            min-width: 0;
+            padding: 8px 10px;
+            border-radius: 10px;
+            border: 1.5px solid #CBD5E1;
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--ink-black);
+            outline: none;
+        }
+
+        .whatsapp-phone-input:focus {
+            border-color: #16A34A;
+        }
+
+        .btn-wa-mini {
+            padding: 8px 12px;
+            border-radius: 10px;
+            border: none;
+            font-weight: 700;
+            font-size: 0.78rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-family: inherit;
+            white-space: nowrap;
+        }
+
+        .btn-wa-send {
+            background: #16A34A;
+            color: #FFFFFF;
+        }
+
+        .btn-wa-copy {
+            background: #F1F5F9;
+            color: var(--ink-dark);
+            border: 1px solid #CBD5E1;
+        }
+
         .ticket {
             background-color: #FFFFFF;
             width: 100%;
@@ -418,7 +507,8 @@
                 color: #000000 !important;
             }
 
-            .ticket-actions-top {
+            .ticket-actions-top,
+            .no-print {
                 display: none !important;
             }
 
@@ -465,7 +555,11 @@
 
     <div class="ticket-actions-top" style="flex-wrap: wrap;">
         <button class="btn-action btn-print-main" onclick="window.print()">
-            <i class="fa-solid fa-print"></i> Imprimir Recibo
+            <i class="fa-solid fa-print"></i> {{ 'Imprimir / Guardar PDF' if es_vista_publica else 'Imprimir Recibo' }}
+        </button>
+        {% if not es_vista_publica %}
+        <button type="button" class="btn-action btn-whatsapp-main" onclick="enviarFacturaWhatsApp()">
+            <i class="fa-brands fa-whatsapp"></i> Enviar WhatsApp
         </button>
         {% if venta.retomas %}
         <a href="{{ url_for('retomas_bp.contrato_compraventa', id=venta.retomas[0].id) }}" target="_blank"
@@ -476,7 +570,32 @@
         <button class="btn-action btn-close-win" onclick="window.close(); if(!window.closed){ window.history.back(); }">
             <i class="fa-solid fa-arrow-left"></i> Volver
         </button>
+        {% endif %}
     </div>
+
+    {% if not es_vista_publica %}
+    {% set tel_reg = venta.cliente.telefono if (venta.cliente and venta.cliente.telefono and venta.cliente.telefono != 'N/A') else '' %}
+    <div class="whatsapp-bar no-print">
+        <div class="whatsapp-bar-header">
+            <span><i class="fa-brands fa-whatsapp" style="color: #16A34A;"></i> Link de Factura por WhatsApp</span>
+            {% if tel_reg %}
+            <span class="whatsapp-badge-reg"><i class="fa-solid fa-check"></i> Número registrado</span>
+            {% else %}
+            <span style="font-size: 0.7rem; color: #64748B;">Sin número previo</span>
+            {% endif %}
+        </div>
+        <div class="whatsapp-bar-controls">
+            <input type="tel" id="wa_phone_input" class="whatsapp-phone-input"
+                value="{{ tel_reg }}" placeholder="Ej: 3001234567" autocomplete="off">
+            <button type="button" class="btn-wa-mini btn-wa-send" onclick="enviarFacturaWhatsApp()">
+                <i class="fa-solid fa-paper-plane"></i> Enviar
+            </button>
+            <button type="button" class="btn-wa-mini btn-wa-copy" onclick="copiarLinkPublico(this)" title="Copiar enlace sin inicio de sesión">
+                <i class="fa-solid fa-link"></i>
+            </button>
+        </div>
+    </div>
+    {% endif %}
 
     <div class="ticket">
         <div class="header">
@@ -519,9 +638,15 @@
                 <div class="client-box-title">
                     <i class="fa-solid fa-user-check"></i> Datos del Comprador
                 </div>
+                {% if venta.cliente.nombre and venta.cliente.nombre != 'Cliente General' %}
                 <p class="client-line"><strong>Cliente:</strong> {{ venta.cliente.nombre }}</p>
-                <p class="client-line"><strong>CC / NIT:</strong> {{ venta.cliente.documento }} · <strong>Tel:</strong>
-                    {{ venta.cliente.telefono }}</p>
+                {% endif %}
+                <p class="client-line">
+                    {% if venta.cliente.documento and venta.cliente.documento != 'N/A' %}
+                    <strong>CC / NIT:</strong> {{ venta.cliente.documento }} ·
+                    {% endif %}
+                    <strong>Tel / WhatsApp:</strong> {{ venta.cliente.telefono }}
+                </p>
                 {% if venta.cliente.direccion %}
                 <p class="client-line"><strong>Dirección:</strong> {{ venta.cliente.direccion }}</p>
                 {% endif %}
@@ -621,6 +746,88 @@
             <p class="footer-zenic">Tecnología impulsada por ZENIC S.A.S</p>
         </div>
     </div>
+
+    {% if not es_vista_publica %}
+    <script>
+        const _ticketData = {
+            numero: {{ ("%05d"|format(venta.id))|tojson }},
+            fecha: {{ (venta.fecha_venta.strftime('%d/%m/%Y %H:%M'))|tojson }},
+            clienteNombre: {{ (venta.cliente.nombre if (venta.cliente and venta.cliente.nombre and venta.cliente.nombre != 'Cliente General') else '')|tojson }},
+            totalFormateado: {{ (venta.monto_total|cop)|tojson }},
+            publicPath: {{ (public_ticket_path or '')|tojson }},
+            items: [
+                {% for d in venta.detalles %}
+                {
+                    cant: {{ d.cantidad_vendida }},
+                    nombre: {{ (d.nombre_manual or (d.producto.nombre if d.producto else 'Producto'))|tojson }},
+                    subtotal: {{ ((d.precio_venta_final * d.cantidad_vendida)|cop)|tojson }},
+                    esObsequio: {{ (d.precio_venta_final == 0)|tojson }}
+                }{{ ',' if not loop.last else '' }}
+                {% endfor %}
+            ]
+        };
+
+        function obtenerLinkPublicoFactura() {
+            return window.location.origin + _ticketData.publicPath;
+        }
+
+        function copiarLinkPublico(btn) {
+            const url = obtenerLinkPublicoFactura();
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(() => {
+                    const prev = btn.innerHTML;
+                    btn.innerHTML = '<i class="fa-solid fa-check" style="color:#16A34A;"></i>';
+                    setTimeout(() => { btn.innerHTML = prev; }, 1800);
+                });
+            } else {
+                prompt('Copia el enlace de la factura:', url);
+            }
+        }
+
+        function enviarFacturaWhatsApp() {
+            const input = document.getElementById('wa_phone_input');
+            const rawPhone = (input ? input.value : '').trim();
+            let cleanPhone = rawPhone.replace(/\D/g, '');
+
+            if (!cleanPhone || cleanPhone.length < 7) {
+                alert('Por favor ingresa un número de WhatsApp válido para enviar la factura.');
+                if (input) input.focus();
+                return;
+            }
+
+            if (cleanPhone.length === 10 && cleanPhone.startsWith('3')) {
+                cleanPhone = '57' + cleanPhone;
+            }
+
+            const linkFactura = obtenerLinkPublicoFactura();
+            const lineasItems = _ticketData.items.map(it => {
+                const sub = it.esObsequio ? 'OBSEQUIO' : `$${it.subtotal}`;
+                return `• ${it.cant}x ${it.nombre} (${sub})`;
+            }).join('\n');
+
+            const lineaCliente = _ticketData.clienteNombre ? `👤 *Cliente:* ${_ticketData.clienteNombre}\n` : '';
+
+            const mensaje =
+`🧾 *FACTURA DIGITAL - cases.com*
+━━━━━━━━━━━━━━━━━━━━
+📄 *Recibo / Ticket:* #${_ticketData.numero}
+📅 *Fecha:* ${_ticketData.fecha}
+${lineaCliente}
+🛍️ *Detalle:*
+${lineasItems}
+
+💰 *TOTAL NETO:* $${_ticketData.totalFormateado}
+
+📲 *Visualiza o descarga tu factura aquí:*
+${linkFactura}
+
+¡Gracias por tu compra!`;
+
+            const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(mensaje)}`;
+            window.open(waUrl, '_blank');
+        }
+    </script>
+    {% endif %}
 
 </body>
 

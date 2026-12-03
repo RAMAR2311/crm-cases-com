@@ -1350,7 +1350,7 @@ def clientes():
 def api_buscar_cliente_por_documento(documento):
     """Permite autocompletar en Caja los datos de un cliente recurrente al digitar su Cédula/NIT."""
     doc_clean = (documento or '').strip()
-    if not doc_clean:
+    if not doc_clean or doc_clean.upper() == 'N/A':
         return jsonify({'found': False}), 200
     sc = SaleClient.query.filter_by(documento=doc_clean).order_by(SaleClient.id.desc()).first()
     if not sc:

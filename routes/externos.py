@@ -6,7 +6,10 @@ from werkzeug.utils import secure_filename
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, current_app
 from flask_login import login_required, current_user
 from sqlalchemy import or_
-from models import db, Product, StockAdjustment, ProviderInvoice, ProviderPayment
+from models import (
+    db, Product, ProductVariant, Sale, SaleDetail, StockAdjustment,
+    ProviderInvoice, ProviderPayment, Retoma, PriceApproval, Maneo
+)
 from decorators import admin_required
 from utils import safe_int, safe_float
 
@@ -381,16 +384,97 @@ def nacionalizar_masivo():
 def eliminar_externo(id):
     prod = Product.query.get_or_404(id)
     es_acc = (prod.subtipo_externo == 'accesorio' or (prod.sku and prod.sku.startswith('EXTACC-')))
-    if prod.detalles_venta:
-        flash('No se puede eliminar un producto externo que ya fue facturado.', 'danger')
+
+    pin_ingresado = (request.form.get('pin') or '').strip()
+    if pin_ingresado != '1234':
+        flash('PIN de confirmación incorrecto. No se realizó ninguna eliminación.', 'danger')
         return redirect(url_for('externos_bp.accesorios' if es_acc else 'externos_bp.index'))
 
     try:
-        for aj in prod.ajustes_stock:
-            db.session.delete(aj)
+        nombre_prod = prod.nombre
+        sale_ids = set()
+        for det in SaleDetail.query.filter_by(product_id=prod.id).all():
+            if det.sale_id:
+                sale_ids.add(det.sale_id)
+        for inv in ProviderInvoice.query.filter_by(product_id=prod.id).all():
+            if inv.sale_id:
+                sale_ids.add(inv.sale_id)
+
+        facturas_eliminadas = []
+        for sid in sorted(sale_ids):
+            venta = Sale.query.get(sid)
+            if not venta:
+                continue
+
+            # Restaurar stock de otros productos distintos en caso de venta compartida
+            for det_v in list(venta.detalles):
+                if det_v.product_id and det_v.product_id != prod.id:
+                    if det_v.variant_id:
+                        var = ProductVariant.query.with_for_update().get(det_v.variant_id)
+                        if var:
+                            stock_ant = var.cantidad_stock or 0
+                            var.cantidad_stock = stock_ant + det_v.cantidad_vendida
+                            db.session.add(StockAdjustment(
+                                product_id=det_v.product_id,
+                                admin_id=current_user.id,
+                                tipo_movimiento=f"Anulación Venta #{venta.id} (Subcat: {var.nombre_variante})",
+                                motivo=f"Eliminación de Celular Externo {prod.sku}",
+                                stock_anterior=stock_ant,
+                                stock_nuevo=var.cantidad_stock
+                            ))
+                    otro_prod = Product.query.with_for_update().get(det_v.product_id)
+                    if otro_prod:
+                        stock_ant_p = otro_prod.cantidad_stock or 0
+                        otro_prod.cantidad_stock = stock_ant_p + det_v.cantidad_vendida
+                        if not det_v.variant_id:
+                            db.session.add(StockAdjustment(
+                                product_id=otro_prod.id,
+                                admin_id=current_user.id,
+                                tipo_movimiento=f"Anulación Venta #{venta.id}",
+                                motivo=f"Eliminación de Celular Externo {prod.sku}",
+                                stock_anterior=stock_ant_p,
+                                stock_nuevo=otro_prod.cantidad_stock
+                            ))
+
+            for ap in PriceApproval.query.filter_by(sale_id=venta.id).all():
+                ap.sale_id = None
+
+            for ret in Retoma.query.filter_by(sale_id=venta.id).all():
+                if ret.estado == 'CUARENTENA' and not ret.product_id_generado:
+                    db.session.delete(ret)
+                else:
+                    ret.sale_id = None
+
+            for inv_v in ProviderInvoice.query.filter_by(sale_id=venta.id).all():
+                if inv_v.product_id == prod.id or (inv_v.product_id is None and not inv_v.abonos):
+                    db.session.delete(inv_v)
+                else:
+                    inv_v.sale_id = None
+
+            facturas_eliminadas.append(f"#{'%05d' % venta.id}")
+            db.session.delete(venta)
+            db.session.flush()
+
+        for inv_p in ProviderInvoice.query.filter_by(product_id=prod.id).all():
+            db.session.delete(inv_p)
+        for ap_p in PriceApproval.query.filter_by(product_id=prod.id).all():
+            db.session.delete(ap_p)
+        for man_p in Maneo.query.filter_by(product_id=prod.id).all():
+            db.session.delete(man_p)
+        for aj_p in StockAdjustment.query.filter_by(product_id=prod.id).all():
+            db.session.delete(aj_p)
+        for det_p in SaleDetail.query.filter_by(product_id=prod.id).all():
+            db.session.delete(det_p)
+        for ret_p in Retoma.query.filter_by(product_id_generado=prod.id).all():
+            ret_p.product_id_generado = None
+
         db.session.delete(prod)
         db.session.commit()
-        flash('Producto externo eliminado correctamente.', 'success')
+
+        if facturas_eliminadas:
+            flash(f'"{nombre_prod}" y su factura asociada ({", ".join(facturas_eliminadas)}) fueron eliminados correctamente.', 'success')
+        else:
+            flash(f'"{nombre_prod}" fue eliminado correctamente.', 'success')
     except Exception as e:
         db.session.rollback()
         flash(f'Error al eliminar: {str(e)}', 'danger')

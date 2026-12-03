@@ -253,6 +253,14 @@
                 </button>
             </div>
 
+            <!-- WhatsApp Opcional del Cliente (para envío de factura en ventas generales) -->
+            <div class="p-2 px-3 rounded-3 mb-2 shadow-xs" style="background: #F0FDF4; border: 1.5px solid #BBF7D0;">
+                <label for="cliente_whatsapp_opcional" class="form-label fw-bold text-success small mb-1 d-flex align-items-center gap-1" style="font-size: 0.76rem;">
+                    <i class="fa-brands fa-whatsapp"></i> WhatsApp del Cliente (Opcional)
+                </label>
+                <input type="tel" id="cliente_whatsapp_opcional" class="form-control form-control-sm border bg-white fw-bold font-monospace" placeholder="Ej: 3001234567" autocomplete="off">
+            </div>
+
             <!-- Switch de Imprimir Factura / Ticket (Plateado Limpio 30%) -->
             <div class="d-flex align-items-center justify-content-between p-2 px-3 rounded-3 mb-3 mt-1 shadow-xs" style="background: #F8FAFC; border: 1.5px solid #CBD5E1;">
                 <div class="d-flex align-items-center gap-2">
@@ -1277,9 +1285,16 @@
         const tieneCelular = carrito.some(item => item.tipo_inventario === 'celulares' || (item.tipo_inventario === 'externos' && item.subtipo_externo === 'celular'));
         const tieneRetoma = Boolean(retomaActual && retomaActual.valor_recibido > 0);
         if (tieneCelular || tieneRetoma) {
+            const waOpcional = (document.getElementById('cliente_whatsapp_opcional')?.value || '').trim();
+            const telModalEl = document.getElementById('cliente_telefono');
+            if (waOpcional && telModalEl && !telModalEl.value.trim()) {
+                telModalEl.value = waOpcional;
+            }
             new bootstrap.Modal(document.getElementById('modalClienteCelular')).show();
         } else {
-            ejecutarCobroFinal(null);
+            const waOpcional = (document.getElementById('cliente_whatsapp_opcional')?.value || '').trim();
+            const datosCli = waOpcional ? { nombre: 'Cliente General', documento: 'N/A', telefono: waOpcional } : null;
+            ejecutarCobroFinal(datosCli);
         }
     });
 
