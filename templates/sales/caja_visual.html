@@ -900,6 +900,47 @@
         el.value = raw ? parseInt(raw, 10).toLocaleString('es-CO') : '';
     }
 
+    function actualizarTotalesEnVivo() {
+        const granTotal = obtenerGranTotal();
+        const totalAmountEl = document.getElementById('total_amount');
+        const totalItemsEl = document.getElementById('total_items');
+        const totalItems = carrito.reduce((sum, it) => sum + (it.cantidad || 0), 0);
+
+        if (totalAmountEl) totalAmountEl.innerText = formatoCOP(granTotal);
+        if (totalItemsEl) totalItemsEl.innerText = `${totalItems} items`;
+
+        const mobBar = document.getElementById('mobileCartBar');
+        const mobCount = document.getElementById('mobileCartCount');
+        const mobTotal = document.getElementById('mobileCartTotal');
+        if (mobBar && mobCount && mobTotal) {
+            mobCount.innerText = `${totalItems} item${totalItems !== 1 ? 's' : ''}`;
+            mobTotal.innerText = formatoCOP(granTotal);
+            mobBar.classList.toggle('d-none', totalItems <= 0);
+        }
+
+        if (typeof calcularCambioEfectivo === 'function') calcularCambioEfectivo();
+        if (document.getElementById('toggle_pago_mixto')?.checked) actualizarSaldoRestante();
+    }
+
+    function onPriceInputLive(index, el) {
+        formatMilesInput(el);
+        const item = carrito[index];
+        if (!item) return;
+        const raw = (el.value || '').replace(/\D/g, '');
+        item.precio_final = raw ? parseInt(raw, 10) : 0;
+        actualizarTotalesEnVivo();
+    }
+
+    function onQtyInputLive(index, el) {
+        const item = carrito[index];
+        if (!item) return;
+        const val = parseInt(el.value, 10);
+        if (!isNaN(val) && val > 0) {
+            item.cantidad = val;
+            actualizarTotalesEnVivo();
+        }
+    }
+
     async function updateCartItemPrice(index, newPrice) {
         let val = parseFloat(String(newPrice).replace(/\./g, '').replace(/,/g, ''));
         if (isNaN(val) || val < 0) val = 0;
@@ -917,18 +958,21 @@
 
         // Si el usuario actual es el Administrador, puede bajar del precio mínimo de inmediato
         if (ES_ADMIN_CAJA) {
-            await fetch('/sales/api/solicitar_precio', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf_token },
-                body: JSON.stringify({
-                    product_id: item.product_id,
-                    variant_id: item.variant_id,
-                    precio_solicitado: val,
-                    motivo: 'Autorizado directamente por Administrador en Caja'
-                })
-            });
             item.precio_final = val;
             item.approval_status = 'aprobado';
+            actualizarTotalesEnVivo();
+            try {
+                await fetch('/sales/api/solicitar_precio', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf_token },
+                    body: JSON.stringify({
+                        product_id: item.product_id,
+                        variant_id: item.variant_id,
+                        precio_solicitado: val,
+                        motivo: 'Autorizado directamente por Administrador en Caja'
+                    })
+                });
+            } catch (e) {}
             renderCart();
             return;
         }
@@ -1158,11 +1202,11 @@
                 <div class="d-flex justify-content-between align-items-center mt-2">
                     <div class="input-group input-group-sm flex-grow-1 me-2" style="max-width: 110px;">
                         <span class="input-group-text bg-light text-muted border-0 px-2">Cant</span>
-                        <input type="number" class="form-control text-center fw-bold border-0 bg-light px-1" value="${item.cantidad}" onchange="updateCartItem(${index}, this.value)">
+                        <input type="number" class="form-control text-center fw-bold border-0 bg-light px-1" value="${item.cantidad}" oninput="onQtyInputLive(${index}, this)" onchange="updateCartItem(${index}, this.value)">
                     </div>
                     <div class="input-group input-group-sm flex-grow-1" style="max-width: 150px;">
                         <span class="input-group-text bg-light text-muted border-0 px-2">$</span>
-                        <input type="text" inputmode="numeric" class="form-control text-end fw-bold border-0 bg-light px-2 text-brand-black" value="${Math.round(item.precio_final).toLocaleString('es-CO')}" oninput="formatMilesInput(this)" onchange="updateCartItemPrice(${index}, this.value)" ${precioInputState}>
+                        <input type="text" inputmode="numeric" class="form-control text-end fw-bold border-0 bg-light px-2 text-brand-black" value="${Math.round(item.precio_final).toLocaleString('es-CO')}" oninput="onPriceInputLive(${index}, this)" onchange="updateCartItemPrice(${index}, this.value)" ${precioInputState}>
                     </div>
                 </div>
                 ${badgeAutorizacionHtml}
