@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cases-app-v5';
+const CACHE_NAME = 'cases-app-v6';
 const ASSETS_TO_CACHE = [
     '/static/manifest.json',
     '/static/js/celulares_catalogo.js?v=10',
@@ -34,6 +34,17 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET') return;
+
+    const esNavegacion = event.request.mode === 'navigate' ||
+        (event.request.headers.get('accept') || '').includes('text/html');
+
+    if (esNavegacion) {
+        event.respondWith(
+            fetch(new Request(event.request, { cache: 'no-store' }))
+                .catch(() => caches.match(event.request))
+        );
+        return;
+    }
 
     event.respondWith(
         fetch(event.request)

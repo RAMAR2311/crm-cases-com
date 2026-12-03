@@ -610,8 +610,15 @@
         { value: 'daviplata', label: '📱 Daviplata' }
     ];
 
+    function formatearMilesPuntos(num) {
+        const n = Math.round(Number(num) || 0);
+        return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
     function formatoCOP(valor) {
-        return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(valor);
+        const n = Math.round(Number(valor) || 0);
+        if (n < 0) return '-$ ' + formatearMilesPuntos(Math.abs(n));
+        return '$ ' + formatearMilesPuntos(n);
     }
 
     document.getElementById('productSearch').addEventListener('keyup', function(e) {
@@ -878,9 +885,10 @@
     }
 
     function updateCartItem(index, qty) {
-        let val = parseInt(qty);
+        let val = parseInt(qty, 10);
         if (isNaN(val) || val < 1) val = 1;
         const item = carrito[index];
+        if (!item) return;
         const otrosEnCarrito = carrito
             .filter((i, idx) => idx !== index && i.product_id === item.product_id && i.variant_id === item.variant_id)
             .reduce((sum, i) => sum + (i.cantidad || 0), 0);
@@ -890,17 +898,44 @@
             val = maxPermitido;
         }
         item.cantidad = val;
-        renderCart();
+        const qtyInput = document.querySelector(`#cart_body .cart-qty-input[data-index="${index}"]`);
+        if (qtyInput && String(qtyInput.value) !== String(val)) {
+            qtyInput.value = val;
+        }
+        actualizarTotalesEnVivo();
     }
 
     const ES_ADMIN_CAJA = {{ 'true' if current_user.rol == 'admin' else 'false' }};
 
     function formatMilesInput(el) {
+        if (!el) return;
         const raw = (el.value || '').replace(/\D/g, '');
-        el.value = raw ? parseInt(raw, 10).toLocaleString('es-CO') : '';
+        el.value = raw ? formatearMilesPuntos(parseInt(raw, 10)) : '';
     }
 
-    function actualizarTotalesEnVivo() {
+    function sincronizarCarritoDesdeDOM() {
+        const tbody = document.getElementById('cart_body');
+        if (!tbody) return;
+        tbody.querySelectorAll('.cart-qty-input').forEach(el => {
+            const idx = parseInt(el.getAttribute('data-index'), 10);
+            if (!isNaN(idx) && carrito[idx]) {
+                const q = parseInt(el.value, 10);
+                if (!isNaN(q) && q > 0) {
+                    carrito[idx].cantidad = q;
+                }
+            }
+        });
+        tbody.querySelectorAll('.cart-price-input').forEach(el => {
+            const idx = parseInt(el.getAttribute('data-index'), 10);
+            if (!isNaN(idx) && carrito[idx] && !carrito[idx].es_obsequio) {
+                const raw = (el.value || '').replace(/\D/g, '');
+                carrito[idx].precio_final = raw ? parseInt(raw, 10) : 0;
+            }
+        });
+    }
+
+    function actualizarTotalesEnVivo(syncDom = false) {
+        if (syncDom) sincronizarCarritoDesdeDOM();
         const granTotal = obtenerGranTotal();
         const totalAmountEl = document.getElementById('total_amount');
         const totalItemsEl = document.getElementById('total_items');
@@ -928,7 +963,7 @@
         if (!item) return;
         const raw = (el.value || '').replace(/\D/g, '');
         item.precio_final = raw ? parseInt(raw, 10) : 0;
-        actualizarTotalesEnVivo();
+        actualizarTotalesEnVivo(true);
     }
 
     function onQtyInputLive(index, el) {
@@ -937,30 +972,41 @@
         const val = parseInt(el.value, 10);
         if (!isNaN(val) && val > 0) {
             item.cantidad = val;
-            actualizarTotalesEnVivo();
+            actualizarTotalesEnVivo(true);
         }
     }
 
     async function updateCartItemPrice(index, newPrice) {
-        let val = parseFloat(String(newPrice).replace(/\./g, '').replace(/,/g, ''));
+        let val = parseFloat(String(newPrice).replace(/\D/g, ''));
         if (isNaN(val) || val < 0) val = 0;
         const item = carrito[index];
+        if (!item) return;
 
-        // Si el precio es mayor o igual al mínimo, limpiamos cualquier bloqueo de autorización en este ítem
+        // Si el precio es mayor o igual al mínimo, limpiamos bloqueo sin reconstruir el DOM del carrito
         if (item.es_obsequio || !item.precio_minimo || val >= item.precio_minimo) {
             item.precio_final = val;
             item.approval_id = null;
             item.approval_status = null;
             item.precio_solicitado_pendiente = null;
-            renderCart();
+            const badgeSlot = document.querySelector(`#cart_body .cart-auth-badge[data-index="${index}"]`);
+            if (badgeSlot) badgeSlot.innerHTML = '';
+            actualizarEstadoBotonCobroPorAutorizacion();
+            actualizarTotalesEnVivo(true);
             return;
         }
 
-        // Si el usuario actual es el Administrador, puede bajar del precio mínimo de inmediato
+        // Si el usuario actual es el Administrador, puede bajar del precio mínimo de inmediato sin perder foco
         if (ES_ADMIN_CAJA) {
             item.precio_final = val;
             item.approval_status = 'aprobado';
-            actualizarTotalesEnVivo();
+            actualizarEstadoBotonCobroPorAutorizacion();
+            actualizarTotalesEnVivo(true);
+            const badgeSlot = document.querySelector(`#cart_body .cart-auth-badge[data-index="${index}"]`);
+            if (badgeSlot) {
+                badgeSlot.innerHTML = `<div class="mt-1 p-1 px-2 rounded-2" style="background: #ECFDF5; border: 1px solid #10B981; color: #047857; font-size: 0.72rem;">
+                    <i class="fa-solid fa-circle-check me-1"></i><strong>¡Autorizado por Admin en ${formatoCOP(item.precio_final)}!</strong> Ya puedes facturar.
+                </div>`;
+            }
             try {
                 await fetch('/sales/api/solicitar_precio', {
                     method: 'POST',
@@ -973,7 +1019,6 @@
                     })
                 });
             } catch (e) {}
-            renderCart();
             return;
         }
 
@@ -1130,8 +1175,9 @@
     }
 
     function obtenerGranTotal() {
-        const sub = carrito.reduce((sum, item) => sum + (item.cantidad * item.precio_final), 0);
-        const descRetoma = retomaActual ? (retomaActual.valor_recibido || 0) : 0;
+        sincronizarCarritoDesdeDOM();
+        const sub = carrito.reduce((sum, item) => sum + ((Number(item.cantidad) || 0) * (Number(item.precio_final) || 0)), 0);
+        const descRetoma = retomaActual ? (Number(retomaActual.valor_recibido) || 0) : 0;
         return Math.max(0, sub - descRetoma);
     }
 
@@ -1202,39 +1248,40 @@
                 <div class="d-flex justify-content-between align-items-center mt-2">
                     <div class="input-group input-group-sm flex-grow-1 me-2" style="max-width: 110px;">
                         <span class="input-group-text bg-light text-muted border-0 px-2">Cant</span>
-                        <input type="number" class="form-control text-center fw-bold border-0 bg-light px-1" value="${item.cantidad}" oninput="onQtyInputLive(${index}, this)" onchange="updateCartItem(${index}, this.value)">
+                        <input type="number" class="form-control text-center fw-bold border-0 bg-light px-1 cart-qty-input" data-index="${index}" value="${item.cantidad}" oninput="onQtyInputLive(${index}, this)" onchange="updateCartItem(${index}, this.value)">
                     </div>
                     <div class="input-group input-group-sm flex-grow-1" style="max-width: 150px;">
                         <span class="input-group-text bg-light text-muted border-0 px-2">$</span>
-                        <input type="text" inputmode="numeric" class="form-control text-end fw-bold border-0 bg-light px-2 text-brand-black" value="${Math.round(item.precio_final).toLocaleString('es-CO')}" oninput="onPriceInputLive(${index}, this)" onchange="updateCartItemPrice(${index}, this.value)" ${precioInputState}>
+                        <input type="text" inputmode="numeric" class="form-control text-end fw-bold border-0 bg-light px-2 text-brand-black cart-price-input" data-index="${index}" value="${formatearMilesPuntos(item.precio_final)}" oninput="onPriceInputLive(${index}, this)" onchange="updateCartItemPrice(${index}, this.value)" ${precioInputState}>
                     </div>
                 </div>
-                ${badgeAutorizacionHtml}
+                <div class="cart-auth-badge" data-index="${index}">${badgeAutorizacionHtml}</div>
             `;
             tbody.appendChild(li);
         });
 
         actualizarEstadoBotonCobroPorAutorizacion();
-
-        totalAmountEl.innerText = formatoCOP(obtenerGranTotal());
-        totalItemsEl.innerText = `${totalItems} items`;
-
-        const mobBar = document.getElementById('mobileCartBar');
-        const mobCount = document.getElementById('mobileCartCount');
-        const mobTotal = document.getElementById('mobileCartTotal');
-        if (mobBar && mobCount && mobTotal) {
-            mobCount.innerText = `${totalItems} item${totalItems !== 1 ? 's' : ''}`;
-            mobTotal.innerText = formatoCOP(obtenerGranTotal());
-            if (totalItems > 0) {
-                mobBar.classList.remove('d-none');
-            } else {
-                mobBar.classList.add('d-none');
-            }
-        }
-
-        if (typeof calcularCambioEfectivo === 'function') calcularCambioEfectivo();
-        if (document.getElementById('toggle_pago_mixto').checked) actualizarSaldoRestante();
+        actualizarTotalesEnVivo(false);
     }
+
+    (function initCartDelegation() {
+        const cartBodyEl = document.getElementById('cart_body');
+        if (!cartBodyEl) return;
+        const handleDomSync = function(e) {
+            const target = e.target;
+            if (!target || !target.classList) return;
+            const idx = parseInt(target.getAttribute('data-index'), 10);
+            if (isNaN(idx)) return;
+            if (target.classList.contains('cart-price-input')) {
+                onPriceInputLive(idx, target);
+            } else if (target.classList.contains('cart-qty-input')) {
+                onQtyInputLive(idx, target);
+            }
+        };
+        cartBodyEl.addEventListener('input', handleDomSync);
+        cartBodyEl.addEventListener('keyup', handleDomSync);
+        cartBodyEl.addEventListener('focusout', handleDomSync);
+    })();
 
     document.getElementById('toggle_pago_mixto').addEventListener('change', function() {
         const unicoSec = document.getElementById('pago_unico_section');
@@ -1322,6 +1369,8 @@
     });
 
     document.getElementById('btn_process_sale').addEventListener('click', function() {
+        sincronizarCarritoDesdeDOM();
+        actualizarTotalesEnVivo(false);
         if (carrito.length === 0) return alert('El carrito está vacío.');
         if (tieneBloqueoAutorizacionVendedor()) {
             return alert('⏳ No puedes facturar todavía: tienes un producto con precio por debajo del mínimo esperando respuesta del Administrador (o rechazado pendiente de ajustar).');
@@ -1377,6 +1426,7 @@
     }
 
     async function ejecutarCobroFinal(datosCliente = null) {
+        sincronizarCarritoDesdeDOM();
         const esMixto = document.getElementById('toggle_pago_mixto').checked;
         const granTotal = obtenerGranTotal();
         let pagosPayload = [];

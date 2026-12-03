@@ -446,8 +446,21 @@ def create_app():
 
     @app.route('/sw.js')
     def service_worker():
-        from flask import send_from_directory
-        return send_from_directory('static', 'sw.js', mimetype='application/javascript')
+        from flask import send_from_directory, make_response
+        resp = make_response(send_from_directory('static', 'sw.js', mimetype='application/javascript', max_age=0))
+        resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        resp.headers['Pragma'] = 'no-cache'
+        resp.headers['Expires'] = '0'
+        return resp
+
+    @app.after_request
+    def add_no_cache_headers_html(response):
+        ctype = (response.content_type or '').lower()
+        if ctype.startswith('text/html'):
+            response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+            response.headers['Pragma'] = 'no-cache'
+            response.headers['Expires'] = '0'
+        return response
 
     @app.errorhandler(404)
     def page_not_found(e):

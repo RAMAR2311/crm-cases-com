@@ -1658,12 +1658,24 @@
     </main>
 
     <script>
-        // Registro del Service Worker para soporte PWA
+        // Registro del Service Worker para soporte PWA sin caché obsoleta
         if ('serviceWorker' in navigator) {
+            let _swRecargando = false;
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                if (_swRecargando) return;
+                if (typeof carrito !== 'undefined' && Array.isArray(carrito) && carrito.length > 0) return;
+                _swRecargando = true;
+                window.location.reload();
+            });
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('/sw.js')
+                navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
                     .then(registration => {
-                        console.log('ServiceWorker registrado con éxito con el scope:', registration.scope);
+                        registration.update().catch(() => { });
+                        document.addEventListener('visibilitychange', () => {
+                            if (document.visibilityState === 'visible') {
+                                registration.update().catch(() => { });
+                            }
+                        });
                     })
                     .catch(error => {
                         console.log('Fallo el registro del ServiceWorker:', error);
@@ -1981,7 +1993,7 @@
         window.formatMilesInput = function (el) {
             if (!el) return;
             const raw = String(el.value || '').replace(/\D/g, '');
-            el.value = raw ? parseInt(raw, 10).toLocaleString('es-CO') : '';
+            el.value = raw ? parseInt(raw, 10).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
         };
 
         document.addEventListener('DOMContentLoaded', function () {
