@@ -760,6 +760,14 @@
             {% endif %}
         </div>
 
+        {% set ns_garantia = namespace(tiene_imei=false) %}
+        {% for d in venta.detalles %}
+            {% if d.producto and (d.producto.imei or d.producto.imei2) %}
+                {% set ns_garantia.tiene_imei = true %}
+            {% endif %}
+        {% endfor %}
+
+        {% if ns_garantia.tiene_imei %}
         <div class="warranty-box">
             <p class="warranty-title">Política y Términos de Garantía</p>
             <p style="margin: 0;">
@@ -770,9 +778,13 @@
                 Para radicación es indispensable la presentación de este documento. Diagnóstico en 2 a 3 días hábiles; reposición o reparación conforme a la Ley 1480 de 2011 (Estatuto del Consumidor).
             </p>
         </div>
+        {% endif %}
 
         <div class="footer">
             <p class="footer-thanks">¡Gracias por tu compra!</p>
+            {% if not ns_garantia.tiene_imei %}
+            <p style="margin: 4px 0;">Para efectos de garantía o cambios es indispensable presentar este recibo impreso o digital.</p>
+            {% endif %}
             <p style="margin: 4px 0; font-weight: 600; color: var(--ink-dark);">Soporte y Ventas: ventas@cases.com</p>
             <p class="footer-zenic">Tecnología impulsada por ZENIC S.A.S</p>
         </div>
