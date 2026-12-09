@@ -15,12 +15,25 @@ ALLOWED_EXTENSIONS = {'pdf', 'png', 'jpg', 'jpeg', 'webp'}
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
+def _clientes_visibles_bodega_query():
+    """Retorna la consulta de clientes visibles según el rol actual en Bodega."""
+    if current_user.rol == 'vendedor_bodega':
+        return Cliente.query.filter(
+            or_(
+                Cliente.creado_por_id == current_user.id,
+                Cliente.facturas.any(FacturaBodega.usuario_id == current_user.id),
+                Cliente.abonos.any(AbonoBodega.usuario_id == current_user.id)
+            )
+        )
+    return Cliente.query
+
+
 @bodega_bp.route('/dashboard')
 @login_required
 @any_bodega_required
 def dashboard():
     if current_user.rol == 'vendedor_bodega':
-        total_clientes = Cliente.query.filter_by(creado_por_id=current_user.id).count()
+        total_clientes = _clientes_visibles_bodega_query().distinct().count()
         facturas_recientes = FacturaBodega.query.filter_by(usuario_id=current_user.id).order_by(FacturaBodega.fecha_subida.desc()).limit(10).all()
         abonos_recientes = AbonoBodega.query.filter_by(usuario_id=current_user.id).order_by(AbonoBodega.fecha_abono.desc()).limit(10).all()
     else:
@@ -70,7 +83,7 @@ def nuevo_cliente():
             if request.args.get('from_factura'):
                 return redirect(url_for('bodega_bp.nueva_factura', preselected_id=nuevo.id))
                 
-            return redirect(url_for('bodega_bp.dashboard'))
+            return redirect(url_for('bodega_bp.clientes'))
         except Exception as e:
             db.session.rollback()
             flash('Error al intentar registrar el cliente.', 'danger')
@@ -82,23 +95,27 @@ def nuevo_cliente():
 @any_bodega_required
 def api_nuevo_cliente():
     try:
-        data = request.get_json()
-        nombre = data.get('nombre')
-        documento = data.get('documento')
-        telefono = data.get('telefono')
-        zona = data.get('zona')
+        data = request.get_json() or {}
+        nombre = (data.get('nombre') or '').strip()
+        documento = (data.get('documento') or '').strip()
+        telefono = (data.get('telefono') or '').strip()
+        zona = (data.get('zona') or '').strip()
+        email = (data.get('email') or '').strip()
+        direccion = (data.get('direccion') or '').strip()
         
         if not nombre or not documento or not telefono:
             return jsonify({'success': False, 'message': 'Faltan campos obligatorios (Nombre, Documento, Teléfono)'}), 400
             
-        if Cliente.query.filter_by(documento_o_nit=documento.strip()).first():
+        if Cliente.query.filter_by(documento_o_nit=documento).first():
             return jsonify({'success': False, 'message': 'Ya existe un cliente con ese documento'}), 400
             
         nuevo = Cliente(
-            nombre_o_razon_social=nombre.strip(),
-            documento_o_nit=documento.strip(),
-            telefono=telefono.strip(),
-            zona=zona.strip() if zona else None,
+            nombre_o_razon_social=nombre,
+            documento_o_nit=documento,
+            telefono=telefono,
+            email=email or None,
+            direccion=direccion or None,
+            zona=zona or None,
             creado_por_id=current_user.id
         )
         db.session.add(nuevo)
@@ -110,7 +127,56 @@ def api_nuevo_cliente():
                 'id': nuevo.id,
                 'nombre_o_razon_social': nuevo.nombre_o_razon_social,
                 'documento_o_nit': nuevo.documento_o_nit,
-                'zona': nuevo.zona
+                'telefono': nuevo.telefono,
+                'email': nuevo.email or '',
+                'direccion': nuevo.direccion or '',
+                'zona': nuevo.zona or ''
+            }
+        })
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
+@bodega_bp.route('/clientes/api/<int:id>/editar', methods=['POST'])
+@login_required
+@any_bodega_required
+def api_editar_cliente(id):
+    cliente = Cliente.query.get_or_404(id)
+    try:
+        data = request.get_json() or {}
+        nombre = (data.get('nombre') or '').strip()
+        documento = (data.get('documento') or '').strip()
+        telefono = (data.get('telefono') or '').strip()
+        zona = (data.get('zona') or '').strip()
+        email = (data.get('email') or '').strip()
+        direccion = (data.get('direccion') or '').strip()
+
+        if not nombre or not documento or not telefono:
+            return jsonify({'success': False, 'message': 'Nombre, Documento y Teléfono son obligatorios.'}), 400
+
+        existente = Cliente.query.filter_by(documento_o_nit=documento).first()
+        if existente and existente.id != id:
+            return jsonify({'success': False, 'message': 'Ya existe otro cliente con ese Documento/NIT.'}), 400
+
+        cliente.nombre_o_razon_social = nombre
+        cliente.documento_o_nit = documento
+        cliente.telefono = telefono
+        cliente.email = email or None
+        cliente.direccion = direccion or None
+        cliente.zona = zona or None
+        db.session.commit()
+
+        return jsonify({
+            'success': True,
+            'cliente': {
+                'id': cliente.id,
+                'nombre_o_razon_social': cliente.nombre_o_razon_social,
+                'documento_o_nit': cliente.documento_o_nit,
+                'telefono': cliente.telefono,
+                'email': cliente.email or '',
+                'direccion': cliente.direccion or '',
+                'zona': cliente.zona or ''
             }
         })
     except Exception as e:
@@ -149,6 +215,8 @@ def editar_cliente(id):
         try:
             db.session.commit()
             flash(f'Cliente {nombre} actualizado exitosamente.', 'success')
+            if request.args.get('next') == 'detalle':
+                return redirect(url_for('bodega_bp.cliente_detalle', id=cliente.id))
             return redirect(url_for('bodega_bp.clientes'))
         except Exception as e:
             db.session.rollback()
@@ -331,6 +399,9 @@ def caja_rapida():
 def nueva_factura():
     if request.method == 'POST':
         cliente_id = request.form.get('cliente_id')
+        if not cliente_id:
+            flash('Debes seleccionar un cliente para registrar la factura.', 'danger')
+            return redirect(url_for('bodega_bp.nueva_factura'))
         num_factura = request.form.get('numero_factura')
         monto_total_raw = request.form.get('monto_total', '0')
         monto_total = monto_total_raw.replace('.', '').replace(',', '') if isinstance(monto_total_raw, str) else monto_total_raw
@@ -607,12 +678,7 @@ def factura_detalle(id):
 @login_required
 @any_bodega_required
 def clientes():
-    if current_user.rol == 'vendedor_bodega':
-        # Vendedor de bodega solo ve sus propios clientes en el listado de resumen
-        lista_clientes = Cliente.query.filter_by(creado_por_id=current_user.id).order_by(Cliente.nombre_o_razon_social).all()
-    else:
-        # Bodega ve todo
-        lista_clientes = Cliente.query.order_by(Cliente.nombre_o_razon_social).all()
+    lista_clientes = _clientes_visibles_bodega_query().distinct().order_by(Cliente.nombre_o_razon_social).all()
     return render_template('bodega/clientes.html', clientes=lista_clientes, zonas=ZONAS_BODEGA)
 
 @bodega_bp.route('/clientes/<int:id>')
@@ -1056,7 +1122,8 @@ def api_search_clientes():
     clientes_match = query_base.filter(
         or_(
             Cliente.nombre_o_razon_social.ilike(f'%{query}%'),
-            Cliente.documento_o_nit.ilike(f'%{query}%')
+            Cliente.documento_o_nit.ilike(f'%{query}%'),
+            Cliente.telefono.ilike(f'%{query}%')
         )
     ).limit(10).all()
     
@@ -1066,6 +1133,7 @@ def api_search_clientes():
             'id': c.id,
             'nombre': c.nombre_o_razon_social,
             'documento': c.documento_o_nit,
+            'telefono': c.telefono or '',
             'zona': c.zona or '',
             'deuda': float(c.deuda_total),
             'url': url_for('bodega_bp.cliente_detalle', id=c.id)

@@ -141,6 +141,9 @@
                         <a href="{{ url_for('bodega_bp.cliente_detalle', id=f.cliente.id) }}" class="fw-bold text-brand-black text-decoration-none">
                             <i class="fa-solid fa-user-circle text-brand-blue me-1"></i> {{ f.cliente.nombre_o_razon_social }}
                         </a>
+                        <a href="{{ url_for('bodega_bp.editar_cliente', id=f.cliente.id) }}" class="ms-1 text-primary small" title="Editar datos del cliente">
+                            <i class="fa-solid fa-user-pen"></i>
+                        </a>
                         <div class="text-muted" style="font-size: 0.75rem;">
                             NIT: {{ f.cliente.documento_o_nit or 'N/A' }}
                             {% if f.cliente.telefono %}&nbsp;·&nbsp;<i class="fa-solid fa-phone me-1"></i>{{ f.cliente.telefono }}{% endif %}

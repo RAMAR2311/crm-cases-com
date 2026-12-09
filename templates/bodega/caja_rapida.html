@@ -98,9 +98,18 @@
                             <select name="cliente_id" id="clienteIdSelect" class="form-select border-0 shadow-none" required>
                                 <option value="" disabled selected>-- Selecciona un Cliente --</option>
                                 {% for c in clientes %}
-                                <option value="{{ c.id }}">{{ c.nombre_o_razon_social }} - {{ c.documento_o_nit }}</option>
+                                <option value="{{ c.id }}"
+                                    data-nombre="{{ c.nombre_o_razon_social }}"
+                                    data-documento="{{ c.documento_o_nit }}"
+                                    data-telefono="{{ c.telefono or '' }}"
+                                    data-email="{{ c.email or '' }}"
+                                    data-direccion="{{ c.direccion or '' }}"
+                                    data-zona="{{ c.zona or '' }}">{{ c.nombre_o_razon_social }} - {{ c.documento_o_nit }}{% if c.telefono %} ({{ c.telefono }}){% endif %}</option>
                                 {% endfor %}
                             </select>
+                            <button class="btn btn-outline-secondary border-0 px-3 bg-light" type="button" onclick="abrirModalEditarClienteRapido()" title="Editar Cliente Seleccionado">
+                                <i class="fa-solid fa-user-pen"></i>
+                            </button>
                             <button class="btn btn-primary border-0 px-3" type="button" data-bs-toggle="modal" data-bs-target="#modalNuevoCliente" title="Registrar Cliente Nuevo">
                                 <i class="fa-solid fa-user-plus"></i>
                             </button>
@@ -148,6 +157,42 @@
     </div>
 </div>
 
+<!-- Modal Editar Cliente Rápido -->
+<div class="modal fade" id="modalEditarClienteRapido" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header border-0 bg-light">
+                <h5 class="modal-title fw-bold text-primary"><i class="fa-solid fa-user-pen me-2"></i>Editar Datos del Cliente</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="formEditarClienteRapido">
+                    <input type="hidden" id="ec_id">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Nombre / Razón Social <span class="text-danger">*</span></label>
+                        <input type="text" id="ec_nombre" class="form-control bg-light" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Documento (CC/NIT) <span class="text-danger">*</span></label>
+                        <input type="text" id="ec_documento" class="form-control bg-light" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Teléfono / Celular <span class="text-danger">*</span></label>
+                        <input type="text" id="ec_telefono" class="form-control bg-light" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Dirección (Opcional)</label>
+                        <input type="text" id="ec_direccion" class="form-control bg-light">
+                    </div>
+                    <button type="button" class="btn btn-primary w-100 fw-bold rounded-pill" onclick="guardarEdicionClienteRapido()">
+                        <i class="fa-solid fa-save me-1"></i> Guardar Cambios
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Modal Variantes -->
 <div class="modal fade" id="modalVariantes" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -187,6 +232,42 @@
                     </div>
                     <button type="button" class="btn btn-primary w-100 fw-bold" onclick="guardarClienteRapido()">
                         Guardar y Seleccionar
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Editar Cliente Rápido -->
+<div class="modal fade" id="modalEditarClienteRapido" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header border-0 bg-light">
+                <h5 class="modal-title fw-bold text-primary"><i class="fa-solid fa-user-pen me-2"></i>Editar Datos del Cliente</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="formEditarClienteRapido">
+                    <input type="hidden" id="ec_id">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Nombre / Razón Social <span class="text-danger">*</span></label>
+                        <input type="text" id="ec_nombre" class="form-control bg-light" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Documento (CC/NIT) <span class="text-danger">*</span></label>
+                        <input type="text" id="ec_documento" class="form-control bg-light" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Teléfono / Celular <span class="text-danger">*</span></label>
+                        <input type="text" id="ec_telefono" class="form-control bg-light" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Dirección (Opcional)</label>
+                        <input type="text" id="ec_direccion" class="form-control bg-light">
+                    </div>
+                    <button type="button" class="btn btn-primary w-100 fw-bold rounded-pill" onclick="guardarEdicionClienteRapido()">
+                        <i class="fa-solid fa-save me-1"></i> Guardar Cambios
                     </button>
                 </form>
             </div>
@@ -243,7 +324,13 @@
                 
                 const option = document.createElement('option');
                 option.value = data.cliente.id;
-                option.text = `${data.cliente.nombre_o_razon_social} - ${data.cliente.documento_o_nit}`;
+                option.dataset.nombre = data.cliente.nombre_o_razon_social || '';
+                option.dataset.documento = data.cliente.documento_o_nit || '';
+                option.dataset.telefono = data.cliente.telefono || '';
+                option.dataset.email = data.cliente.email || '';
+                option.dataset.direccion = data.cliente.direccion || '';
+                option.dataset.zona = data.cliente.zona || '';
+                option.text = `${data.cliente.nombre_o_razon_social} - ${data.cliente.documento_o_nit}${data.cliente.telefono ? ' (' + data.cliente.telefono + ')' : ''}`;
                 selectObj.appendChild(option);
                 selectObj.value = data.cliente.id;
                 
@@ -259,6 +346,59 @@
         } catch (e) {
             console.error(e);
             alert("Error de conexión al crear cliente.");
+        }
+    }
+
+    function abrirModalEditarClienteRapido() {
+        const selectObj = document.getElementById('clienteIdSelect');
+        if (!selectObj || !selectObj.value) {
+            alert('Primero selecciona un cliente de la lista para poder editarlo.');
+            return;
+        }
+        const opt = selectObj.options[selectObj.selectedIndex];
+        document.getElementById('ec_id').value = selectObj.value;
+        document.getElementById('ec_nombre').value = opt.dataset.nombre || '';
+        document.getElementById('ec_documento').value = opt.dataset.documento || '';
+        document.getElementById('ec_telefono').value = opt.dataset.telefono || '';
+        document.getElementById('ec_direccion').value = opt.dataset.direccion || '';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEditarClienteRapido')).show();
+    }
+
+    async function guardarEdicionClienteRapido() {
+        const id = document.getElementById('ec_id').value;
+        const nombre = document.getElementById('ec_nombre').value.trim();
+        const documento = document.getElementById('ec_documento').value.trim();
+        const telefono = document.getElementById('ec_telefono').value.trim();
+        const direccion = document.getElementById('ec_direccion').value.trim();
+
+        if (!nombre || !documento || !telefono) {
+            alert('Nombre, Documento y Teléfono son obligatorios.');
+            return;
+        }
+
+        try {
+            const resp = await fetch(`/bodega/clientes/api/${id}/editar`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf_token },
+                body: JSON.stringify({ nombre, documento, telefono, direccion })
+            });
+            const data = await resp.json();
+            if (data.success) {
+                const selectObj = document.getElementById('clienteIdSelect');
+                const opt = selectObj.querySelector(`option[value="${id}"]`);
+                if (opt) {
+                    opt.dataset.nombre = data.cliente.nombre_o_razon_social;
+                    opt.dataset.documento = data.cliente.documento_o_nit;
+                    opt.dataset.telefono = data.cliente.telefono;
+                    opt.dataset.direccion = data.cliente.direccion;
+                    opt.text = `${data.cliente.nombre_o_razon_social} - ${data.cliente.documento_o_nit}${data.cliente.telefono ? ' (' + data.cliente.telefono + ')' : ''}`;
+                }
+                bootstrap.Modal.getInstance(document.getElementById('modalEditarClienteRapido')).hide();
+            } else {
+                alert(data.message || 'Error al actualizar el cliente.');
+            }
+        } catch (e) {
+            alert('Error de conexión al actualizar cliente.');
         }
     }
 

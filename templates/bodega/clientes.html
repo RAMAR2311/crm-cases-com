@@ -14,7 +14,7 @@
         <div class="col-md-6 col-lg-5 position-relative">
             <div class="input-group input-group-lg shadow-sm rounded-pill border">
                 <span class="input-group-text bg-white border-0 ps-4"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-                <input type="text" id="clientesSearch" class="form-control border-0 bg-white shadow-none ps-2" placeholder="Busca por Nombre o Documento..." autocomplete="off" style="border-radius: 0 50px 50px 0;">
+                <input type="text" id="clientesSearch" class="form-control border-0 bg-white shadow-none ps-2" placeholder="Busca por Nombre, Documento o Celular..." autocomplete="off" style="border-radius: 0 50px 50px 0;">
                 <button class="btn btn-light border-0 px-3 text-muted" type="button" id="clearSearch" title="Limpiar búsqueda" style="border-radius: 0 50px 50px 0;">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
@@ -58,8 +58,13 @@
             </thead>
             <tbody>
                 {% for c in clientes %}
-                <tr class="cliente-row" data-zona="{{ c.zona or '' }}">
-                    <td class="ps-4 fw-bold text-brand-black">{{ c.nombre_o_razon_social }}</td>
+                <tr class="cliente-row" data-zona="{{ c.zona or '' }}" data-telefono="{{ c.telefono or '' }}">
+                    <td class="ps-4">
+                        <div class="fw-bold text-brand-black">{{ c.nombre_o_razon_social }}</div>
+                        {% if c.telefono %}
+                        <small class="text-muted"><i class="fa-solid fa-phone me-1 text-success"></i>{{ c.telefono }}</small>
+                        {% endif %}
+                    </td>
                     <td class="text-muted">{{ c.documento_o_nit }}</td>
                     <td>
                         {% if c.zona %}
@@ -178,9 +183,10 @@ document.addEventListener('DOMContentLoaded', function() {
         tableRows.forEach(row => {
             const nombre = row.cells[0].textContent.toLowerCase();
             const documento = row.cells[1].textContent.toLowerCase();
+            const telefono = (row.getAttribute('data-telefono') || '').toLowerCase();
             const zona = (row.getAttribute('data-zona') || '').toLowerCase();
 
-            const matchesQuery = !query || nombre.includes(query) || documento.includes(query);
+            const matchesQuery = !query || nombre.includes(query) || documento.includes(query) || telefono.includes(query);
             const matchesZona = !selectedZona || zona === selectedZona;
 
             if (matchesQuery && matchesZona) {
@@ -218,7 +224,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             btn.innerHTML = `
                                 <div>
                                     <div class="fw-bold text-dark text-truncate" style="max-width: 250px;">${item.nombre}</div>
-                                    <small class="text-muted">NIT/Doc: ${item.documento} ${item.zona ? '| Zona: ' + item.zona : ''}</small>
+                                    <small class="text-muted">NIT/Doc: ${item.documento}${item.telefono ? ' | Tel: ' + item.telefono : ''}${item.zona ? ' | Zona: ' + item.zona : ''}</small>
                                 </div>
                                 <span class="badge bg-light ${item.deuda > 0 ? 'text-danger' : 'text-success'} border rounded-pill">
                                     Deuda: $${Math.round(item.deuda).toLocaleString('es-CO')}

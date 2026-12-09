@@ -5,11 +5,11 @@
     <div class="col-md-8 col-lg-6">
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h2 class="fw-bold text-brand-black m-0"><i class="fa-solid fa-user-pen text-brand-blue me-2"></i> Editar Cliente</h2>
-            <a href="{{ url_for('bodega_bp.clientes') }}" class="btn btn-light rounded-pill px-3 shadow-sm border">Volver</a>
+            <a href="{{ url_for('bodega_bp.cliente_detalle', id=cliente.id) if request.args.get('next') == 'detalle' else url_for('bodega_bp.clientes') }}" class="btn btn-light rounded-pill px-3 shadow-sm border">Volver</a>
         </div>
 
         <div class="card card-custom p-4 border-0">
-            <form method="POST" action="{{ url_for('bodega_bp.editar_cliente', id=cliente.id) }}">
+            <form method="POST" action="{{ url_for('bodega_bp.editar_cliente', id=cliente.id, next=request.args.get('next')) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 
                 <div class="mb-3">
@@ -40,6 +40,9 @@
                         {% for z in zonas %}
                             <option value="{{ z }}" {% if cliente.zona == z %}selected{% endif %}>{{ z }}</option>
                         {% endfor %}
+                        {% if cliente.zona and cliente.zona not in zonas %}
+                            <option value="{{ cliente.zona }}" selected>{{ cliente.zona }}</option>
+                        {% endif %}
                     </select>
                 </div>
 
