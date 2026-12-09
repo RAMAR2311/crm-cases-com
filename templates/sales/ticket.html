@@ -494,6 +494,27 @@
             letter-spacing: 0.3px;
         }
 
+        .warranty-box {
+            margin: 12px 0;
+            padding: 10px 11px;
+            background: #F8FAFC;
+            border: 1px solid #CBD5E1;
+            border-radius: 8px;
+            text-align: left;
+            font-size: 0.68rem;
+            line-height: 1.42;
+            color: #334155;
+        }
+
+        .warranty-title {
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            color: var(--ink-black);
+            margin: 0 0 4px 0;
+        }
+
         /* Impresión 80mm Limpia */
         @media print {
             @page {
@@ -528,7 +549,8 @@
             .meta-grid,
             .client-box,
             .payments-box,
-            .retoma-line {
+            .retoma-line,
+            .warranty-box {
                 background: transparent !important;
                 border: 1px solid #000000 !important;
             }
@@ -738,10 +760,19 @@
             {% endif %}
         </div>
 
+        <div class="warranty-box">
+            <p class="warranty-title">Política y Términos de Garantía</p>
+            <p style="margin: 0;">
+                <strong>Equipos nuevos:</strong> Garantía legal de 1 año.
+                <strong>Equipos de exhibición o seminuevos:</strong> Garantía de 6 meses.
+                La remoción, rotura o alteración de los sellos/stickers de seguridad de la tienda anula de manera inmediata e irrevocable la garantía.
+                La garantía <strong>NO cubre:</strong> daños ocasionados por golpes, caídas, fisuras, humedad, inmersión en líquidos, polvo, manipulación indebida, pantallas rotas/manchadas/con líneas verticales o display despegado, sobrecargas eléctricas, software modificado (jailbreak, root o instalaciones no autorizadas), ni bloqueos, suspensiones o fallas de red derivadas de la falta de registro del equipo ante el operador móvil.
+                Para radicación es indispensable la presentación de este documento. Diagnóstico en 2 a 3 días hábiles; reposición o reparación conforme a la Ley 1480 de 2011 (Estatuto del Consumidor).
+            </p>
+        </div>
+
         <div class="footer">
             <p class="footer-thanks">¡Gracias por tu compra!</p>
-            <p style="margin: 4px 0;">Para efectos de garantía o cambios es indispensable presentar este recibo impreso
-                o digital.</p>
             <p style="margin: 4px 0; font-weight: 600; color: var(--ink-dark);">Soporte y Ventas: ventas@cases.com</p>
             <p class="footer-zenic">Tecnología impulsada por ZENIC S.A.S</p>
         </div>
