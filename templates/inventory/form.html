@@ -13,13 +13,18 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                 
                 <div class="row g-4">
+                    {% set v_list = form_data.variantes if (form_data is defined and form_data and form_data.variantes) else (producto.variantes if (producto and producto.variantes) else []) %}
                     <div class="col-md-4">
                         <label class="form-label fw-bold text-brand-black">SKU / Código Maestro</label>
-                        <input type="text" class="form-control bg-light border-0" name="sku" required placeholder="Ej: FUNDA-XXX" value="{{ producto.sku if producto else '' }}">
+                        <input type="text" class="form-control bg-light border-0 {{ 'border border-warning' if sku_auto_msg is defined and sku_auto_msg else '' }}" id="skuInput" name="sku" required placeholder="Ej: FUNDA-XXX" value="{{ form_data.sku if (form_data is defined and form_data) else (producto.sku if producto else '') }}">
+                        <div id="skuAutoAlert" class="alert alert-warning py-1.5 px-2.5 mt-2 mb-0 small border-0 rounded-3 {{ '' if (sku_auto_msg is defined and sku_auto_msg) else 'd-none' }}" style="font-size: 0.76rem;">
+                            <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                            <span id="skuAutoAlertText">{{ sku_auto_msg if (sku_auto_msg is defined and sku_auto_msg) else '' }}</span>
+                        </div>
                     </div>
                     <div class="col-md-8">
                         <label class="form-label fw-bold text-brand-black">Nombre del Producto Maestro</label>
-                        <input type="text" class="form-control bg-light border-0" name="nombre" required placeholder="Acme Case Pro" value="{{ producto.nombre if producto else '' }}">
+                        <input type="text" class="form-control bg-light border-0" name="nombre" required placeholder="Acme Case Pro" value="{{ form_data.nombre if (form_data is defined and form_data) else (producto.nombre if producto else '') }}">
                     </div>
                     
                     <div class="col-md-12">
@@ -34,10 +39,10 @@
                         </div>
                         
                         <div id="variantsContainer" class="mb-4">
-                            {% if producto and producto.variantes %}
-                                {% for v in producto.variantes %}
+                            {% if v_list %}
+                                {% for v in v_list %}
                                 <div class="variant-row card border-0 shadow-sm p-3 mb-2 bg-white">
-                                    <input type="hidden" name="variant_id[]" value="{{ v.id }}">
+                                    <input type="hidden" name="variant_id[]" value="{{ v.id if v.id is defined else '' }}">
                                     <div class="row g-2 align-items-end">
                                         <div class="col-md-3">
                                             <label class="form-label small fw-bold">Nombre</label>
@@ -49,15 +54,15 @@
                                         </div>
                                         <div class="col-md-2">
                                             <label class="form-label small fw-bold">Costo</label>
-                                            <input type="text" inputmode="numeric" name="v_costo[]" class="form-control form-control-sm money-input" value="{{ "%.0f"|format(v.precio_costo|float) if v.precio_costo else '' }}">
+                                            <input type="text" inputmode="numeric" name="v_costo[]" class="form-control form-control-sm money-input" value="{{ v.precio_costo if (form_data is defined and form_data) else ('%.0f'|format(v.precio_costo|float) if v.precio_costo else '') }}">
                                         </div>
                                         <div class="col-md-2">
                                             <label class="form-label small fw-bold">P. Min</label>
-                                            <input type="text" inputmode="numeric" name="v_min[]" class="form-control form-control-sm money-input" value="{{ "%.0f"|format(v.precio_minimo|float) if v.precio_minimo else '' }}">
+                                            <input type="text" inputmode="numeric" name="v_min[]" class="form-control form-control-sm money-input" value="{{ v.precio_minimo if (form_data is defined and form_data) else ('%.0f'|format(v.precio_minimo|float) if v.precio_minimo else '') }}">
                                         </div>
                                         <div class="col-md-2">
                                             <label class="form-label small fw-bold">P. Sug</label>
-                                            <input type="text" inputmode="numeric" name="v_sug[]" class="form-control form-control-sm money-input" value="{{ "%.0f"|format(v.precio_sugerido|float) if v.precio_sugerido else '' }}">
+                                            <input type="text" inputmode="numeric" name="v_sug[]" class="form-control form-control-sm money-input" value="{{ v.precio_sugerido if (form_data is defined and form_data) else ('%.0f'|format(v.precio_sugerido|float) if v.precio_sugerido else '') }}">
                                         </div>
                                         <div class="col-md-1 text-end">
                                             <button type="button" class="btn btn-sm btn-link text-danger remove-variant" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
@@ -69,30 +74,30 @@
                         </div>
                     </div>
 
-                    <div id="baseInfoSection" class="row g-4 {% if producto and producto.variantes %}d-none{% endif %}">
+                    <div id="baseInfoSection" class="row g-4 {% if v_list %}d-none{% endif %}">
                         <div class="col-md-3 mt-4">
                             <label class="form-label fw-bold text-brand-black text-truncate">Existencias (Base)</label>
-                            <input type="number" class="form-control bg-light border-0" name="cantidad_stock" value="{{ producto.cantidad_stock if producto else '0' }}">
+                            <input type="number" class="form-control bg-light border-0" name="cantidad_stock" value="{{ form_data.cantidad_stock if (form_data is defined and form_data) else (producto.cantidad_stock if producto else '0') }}">
                         </div>
                         <div class="col-md-3 mt-4">
                             <label class="form-label fw-bold text-brand-black text-truncate">Costo Compra (Base)</label>
                             <div class="input-group">
                                 <span class="input-group-text bg-white border-0">$</span>
-                                <input type="text" inputmode="numeric" class="form-control bg-light border-0 money-input" name="precio_costo" value="{{ "%.0f"|format(producto.precio_costo|float) if producto else '0' }}">
+                                <input type="text" inputmode="numeric" class="form-control bg-light border-0 money-input" name="precio_costo" value="{{ form_data.precio_costo if (form_data is defined and form_data) else ('%.0f'|format(producto.precio_costo|float) if producto else '0') }}">
                             </div>
                         </div>
                         <div class="col-md-3 mt-4">
                             <label class="form-label fw-bold text-brand-black text-truncate">Precio Mínimo (Base)</label>
                             <div class="input-group">
                                 <span class="input-group-text bg-white border-0">$</span>
-                                <input type="text" inputmode="numeric" class="form-control bg-light border-0 money-input" name="precio_minimo" value="{{ "%.0f"|format(producto.precio_minimo|float) if producto else '0' }}">
+                                <input type="text" inputmode="numeric" class="form-control bg-light border-0 money-input" name="precio_minimo" value="{{ form_data.precio_minimo if (form_data is defined and form_data) else ('%.0f'|format(producto.precio_minimo|float) if producto else '0') }}">
                             </div>
                         </div>
                         <div class="col-md-3 mt-4">
                             <label class="form-label fw-bold text-brand-black text-truncate">Precio Sugerido (Base)</label>
                             <div class="input-group">
                                 <span class="input-group-text bg-white border-0">$</span>
-                                <input type="text" inputmode="numeric" class="form-control bg-light border-0 money-input" name="precio_sugerido" value="{{ "%.0f"|format(producto.precio_sugerido|float) if producto else '0' }}">
+                                <input type="text" inputmode="numeric" class="form-control bg-light border-0 money-input" name="precio_sugerido" value="{{ form_data.precio_sugerido if (form_data is defined and form_data) else ('%.0f'|format(producto.precio_sugerido|float) if producto else '0') }}">
                             </div>
                         </div>
                     </div>
@@ -106,7 +111,7 @@
                     </div>
                     <div class="col-md-6 mt-4">
                         <label class="form-label fw-bold text-brand-black">Observaciones Generales</label>
-                        <textarea class="form-control bg-light border-0" name="observacion" rows="3" placeholder="Notas sobre el producto maestro...">{{ producto.observacion if producto and producto.observacion else '' }}</textarea>
+                        <textarea class="form-control bg-light border-0" name="observacion" rows="3" placeholder="Notas sobre el producto maestro...">{{ form_data.observacion if (form_data is defined and form_data) else (producto.observacion if producto and producto.observacion else '') }}</textarea>
                     </div>
                 </div>
 
@@ -182,6 +187,43 @@ document.addEventListener('DOMContentLoaded', function() {
             toggleBaseInfo();
         }
     });
+
+    const skuInput = document.getElementById('skuInput');
+    const skuAutoAlert = document.getElementById('skuAutoAlert');
+    const skuAutoAlertText = document.getElementById('skuAutoAlertText');
+    const excludeId = {{ (producto.id if producto else None)|tojson }};
+    let skuTimer = null;
+
+    async function verificarSkuEnVivo() {
+        if (!skuInput) return;
+        const val = skuInput.value.trim();
+        if (!val) {
+            skuAutoAlert?.classList.add('d-none');
+            return;
+        }
+        try {
+            const url = `/inventory/api/check_sku?sku=${encodeURIComponent(val)}${excludeId ? `&exclude_id=${excludeId}` : ''}`;
+            const resp = await fetch(url, { credentials: 'same-origin' });
+            if (!resp.ok) return;
+            const data = await resp.json();
+            if (data.exists && data.sku_sugerido) {
+                skuInput.value = data.sku_sugerido;
+                skuInput.classList.add('border', 'border-warning');
+                if (skuAutoAlert && skuAutoAlertText) {
+                    skuAutoAlertText.textContent = `El SKU "${data.sku_original}" ya existe en "${data.producto_existente}" (${data.tipo_inventario}). Se cambió automáticamente a "${data.sku_sugerido}". Revisa cómo queda antes de guardar.`;
+                    skuAutoAlert.classList.remove('d-none');
+                }
+            }
+        } catch (e) {}
+    }
+
+    if (skuInput) {
+        skuInput.addEventListener('blur', verificarSkuEnVivo);
+        skuInput.addEventListener('input', () => {
+            clearTimeout(skuTimer);
+            skuTimer = setTimeout(verificarSkuEnVivo, 500);
+        });
+    }
 });
 </script>
 {% endblock %}

@@ -79,6 +79,80 @@ def index():
         filtro=filtro
     )
 
+def _sugerir_sku_unico(sku_base, tipo_inventario='tienda', exclude_id=None):
+    """Genera una sugerencia de SKU único cuando el código ingresado ya existe."""
+    base = (sku_base or 'PROD').strip()[:44] or 'PROD'
+    candidatos = []
+    if tipo_inventario == 'bodega' and not base.upper().endswith('-BOD'):
+        candidatos.append(f"{base}-BOD"[:50])
+    for n in range(2, 100):
+        candidatos.append(f"{base}-{n}"[:50])
+
+    for cand in candidatos:
+        q = Product.query.filter_by(sku=cand)
+        if exclude_id:
+            q = q.filter(Product.id != exclude_id)
+        if not q.first():
+            return cand
+    return f"{base[:35]}-{int(pd.Timestamp.now().timestamp())}"[:50]
+
+
+def _construir_draft_formulario(form, sku_override=None):
+    v_ids = form.getlist('variant_id[]')
+    v_nombres = form.getlist('v_nombre[]')
+    v_stocks = form.getlist('v_stock[]')
+    v_costos = form.getlist('v_costo[]')
+    v_mins = form.getlist('v_min[]')
+    v_sugs = form.getlist('v_sug[]')
+    variantes_draft = []
+    for i, nom in enumerate(v_nombres):
+        if not (nom or '').strip():
+            continue
+        variantes_draft.append({
+            'id': v_ids[i] if i < len(v_ids) else '',
+            'nombre_variante': nom.strip(),
+            'cantidad_stock': v_stocks[i] if i < len(v_stocks) else '0',
+            'precio_costo': v_costos[i] if i < len(v_costos) else '',
+            'precio_minimo': v_mins[i] if i < len(v_mins) else '',
+            'precio_sugerido': v_sugs[i] if i < len(v_sugs) else ''
+        })
+    return {
+        'sku': sku_override if sku_override is not None else (form.get('sku') or '').strip(),
+        'nombre': (form.get('nombre') or '').strip(),
+        'cantidad_stock': form.get('cantidad_stock') or '0',
+        'precio_costo': form.get('precio_costo') or '0',
+        'precio_minimo': form.get('precio_minimo') or '0',
+        'precio_sugerido': form.get('precio_sugerido') or '0',
+        'observacion': form.get('observacion') or '',
+        'variantes': variantes_draft
+    }
+
+
+@inventory_bp.route('/api/check_sku', methods=['GET'])
+@login_required
+@admin_or_bodega_required
+def api_check_sku():
+    sku_val = (request.args.get('sku') or '').strip()
+    exclude_id = request.args.get('exclude_id', type=int)
+    if not sku_val:
+        return jsonify({'exists': False})
+    q = Product.query.filter_by(sku=sku_val)
+    if exclude_id:
+        q = q.filter(Product.id != exclude_id)
+    prod_dup = q.first()
+    if not prod_dup:
+        return jsonify({'exists': False})
+    tipo = 'bodega' if current_user.rol == 'bodega' else 'tienda'
+    sugerido = _sugerir_sku_unico(sku_val, tipo, exclude_id=exclude_id)
+    return jsonify({
+        'exists': True,
+        'sku_original': sku_val,
+        'sku_sugerido': sugerido,
+        'producto_existente': prod_dup.nombre,
+        'tipo_inventario': prod_dup.tipo_inventario
+    })
+
+
 @inventory_bp.route('/nuevo', methods=['GET', 'POST'])
 @login_required
 @admin_or_bodega_required
@@ -118,12 +192,17 @@ def nuevo():
 
         prod_dup = Product.query.filter_by(sku=sku_val).first()
         if prod_dup:
-            flash(
-                f'El SKU "{sku_val}" ya está registrado en el producto "{prod_dup.nombre}" '
-                f'(Inventario: {prod_dup.tipo_inventario}). Usa otro código SKU (por ejemplo "{sku_val}-BOD") o edita el producto existente.',
-                'warning'
+            sku_sugerido = _sugerir_sku_unico(sku_val, tipo)
+            msg_dup = (
+                f'El SKU "{sku_val}" ya existe en "{prod_dup.nombre}" (Inventario: {prod_dup.tipo_inventario}). '
+                f'Se modificó automáticamente a "{sku_sugerido}" para que revises cómo queda antes de guardar.'
             )
-            return render_template('inventory/form.html')
+            flash(msg_dup, 'warning')
+            return render_template(
+                'inventory/form.html',
+                form_data=_construir_draft_formulario(request.form, sku_override=sku_sugerido),
+                sku_auto_msg=msg_dup
+            )
 
         nuevo_prod = Product(
             sku=sku_val,
@@ -217,12 +296,18 @@ def editar_producto(id):
 
         prod_dup = Product.query.filter(Product.sku == sku_val, Product.id != id).first()
         if prod_dup:
-            flash(
-                f'El SKU "{sku_val}" ya pertenece al producto "{prod_dup.nombre}" '
-                f'(Inventario: {prod_dup.tipo_inventario}). Usa un SKU diferente.',
-                'warning'
+            sku_sugerido = _sugerir_sku_unico(sku_val, producto.tipo_inventario or tipo, exclude_id=id)
+            msg_dup = (
+                f'El SKU "{sku_val}" ya pertenece a "{prod_dup.nombre}" (Inventario: {prod_dup.tipo_inventario}). '
+                f'Se modificó automáticamente a "{sku_sugerido}" para que revises cómo queda antes de guardar.'
             )
-            return redirect(url_for('inventory_bp.editar_producto', id=id))
+            flash(msg_dup, 'warning')
+            return render_template(
+                'inventory/form.html',
+                producto=producto,
+                form_data=_construir_draft_formulario(request.form, sku_override=sku_sugerido),
+                sku_auto_msg=msg_dup
+            )
 
         producto.sku = sku_val
         producto.nombre = nombre_val
