@@ -110,9 +110,24 @@ def nuevo():
         # Si hay variantes, el stock base del producto maestro se ignora o se pone en 0
         stock_base = 0 if v_nombres else safe_int(request.form.get('cantidad_stock'), 0)
 
+        sku_val = (request.form.get('sku') or '').strip()
+        nombre_val = (request.form.get('nombre') or '').strip()
+        if not sku_val or not nombre_val:
+            flash('El SKU y el Nombre del producto son obligatorios.', 'danger')
+            return render_template('inventory/form.html')
+
+        prod_dup = Product.query.filter_by(sku=sku_val).first()
+        if prod_dup:
+            flash(
+                f'El SKU "{sku_val}" ya está registrado en el producto "{prod_dup.nombre}" '
+                f'(Inventario: {prod_dup.tipo_inventario}). Usa otro código SKU (por ejemplo "{sku_val}-BOD") o edita el producto existente.',
+                'warning'
+            )
+            return render_template('inventory/form.html')
+
         nuevo_prod = Product(
-            sku=request.form.get('sku').strip(),
-            nombre=request.form.get('nombre').strip(),
+            sku=sku_val,
+            nombre=nombre_val,
             tipo_inventario=tipo,
             cantidad_stock=stock_base,
             precio_costo=safe_float(request.form.get('precio_costo'), 0.0),
@@ -194,8 +209,23 @@ def editar_producto(id):
                 
                 
         # Datos básicos
-        producto.sku = request.form.get('sku').strip()
-        producto.nombre = request.form.get('nombre').strip()
+        sku_val = (request.form.get('sku') or '').strip()
+        nombre_val = (request.form.get('nombre') or '').strip()
+        if not sku_val or not nombre_val:
+            flash('El SKU y el Nombre del producto son obligatorios.', 'danger')
+            return redirect(url_for('inventory_bp.editar_producto', id=id))
+
+        prod_dup = Product.query.filter(Product.sku == sku_val, Product.id != id).first()
+        if prod_dup:
+            flash(
+                f'El SKU "{sku_val}" ya pertenece al producto "{prod_dup.nombre}" '
+                f'(Inventario: {prod_dup.tipo_inventario}). Usa un SKU diferente.',
+                'warning'
+            )
+            return redirect(url_for('inventory_bp.editar_producto', id=id))
+
+        producto.sku = sku_val
+        producto.nombre = nombre_val
         producto.precio_costo = safe_float(request.form.get('precio_costo'), 0.0)
         producto.precio_minimo = safe_float(request.form.get('precio_minimo'), 0.0)
         producto.precio_sugerido = safe_float(request.form.get('precio_sugerido'), 0.0)
