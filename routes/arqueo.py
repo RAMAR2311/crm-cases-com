@@ -105,13 +105,17 @@ def calcular_totales_dia(ventas_del_dia):
 
     return total_efectivo, total_transferencia
 
-def procesar_unidades_ch(ventas):
+def procesar_unidades_por_prefijo(ventas, prefijo):
     """
-    Calcula las unidades CHx15, CHx10, etc. EXCLUSIVAMENTE para el inventario de Accesorios (Tienda).
+    Calcula las unidades <PREFIJO>x15, <PREFIJO>x10, etc. EXCLUSIVAMENTE para el inventario de Accesorios (Tienda).
     Ignora por completo cualquier celular propio, celular externo o producto de bodega.
     """
     desglose = []
-    total_general_ch = Decimal('0')
+    total_general = Decimal('0')
+    prefijo_esc = re.escape(prefijo)
+    patron_con_num = re.compile(rf'\b{prefijo_esc}\s*x?\s*(\d+)\b', re.IGNORECASE)
+    patron_con_num_alt = re.compile(rf'{prefijo_esc}\s*x?(\d+)', re.IGNORECASE)
+    patron_aislado = re.compile(rf'\b{prefijo_esc}\b', re.IGNORECASE)
     
     for v in ventas:
         if getattr(v, 'tipo_venta', 'general') == 'celulares':
@@ -133,9 +137,9 @@ def procesar_unidades_ch(ventas):
             if detalle.variante:
                 subcategoria = detalle.variante.nombre_variante or ""
             
-            # Buscar el patrón 'CH', opcionalmente con espacio y/o 'x', seguido de un número (ej. CHx15, CHx10)
-            match_nombre = re.search(r'\bCH\s*x?\s*(\d+)\b', nombre, re.IGNORECASE) or re.search(r'CH\s*x?(\d+)', nombre, re.IGNORECASE)
-            match_sub = re.search(r'\bCH\s*x?\s*(\d+)\b', subcategoria, re.IGNORECASE) or re.search(r'CH\s*x?(\d+)', subcategoria, re.IGNORECASE)
+            # Buscar el patrón '<PREFIJO>', opcionalmente con espacio y/o 'x', seguido de un número (ej. CHx15, USAx10)
+            match_nombre = patron_con_num.search(nombre) or patron_con_num_alt.search(nombre)
+            match_sub = patron_con_num.search(subcategoria) or patron_con_num_alt.search(subcategoria)
             
             valor_extraido = None
             error_formato = False
@@ -152,8 +156,8 @@ def procesar_unidades_ch(ventas):
                 except ValueError:
                     error_formato = True
             else:
-                # Si se detecta la sigla 'CH' aislada pero sin número válido después
-                if re.search(r'\bCH\b', nombre, re.IGNORECASE) or re.search(r'\bCH\b', subcategoria, re.IGNORECASE):
+                # Si se detecta la sigla aislada pero sin número válido después
+                if patron_aislado.search(nombre) or patron_aislado.search(subcategoria):
                     error_formato = True
             
             if valor_extraido is not None:
@@ -168,7 +172,7 @@ def procesar_unidades_ch(ventas):
                     'subtotal': subtotal,
                     'error': False
                 })
-                total_general_ch += subtotal
+                total_general += subtotal
             elif error_formato:
                 desglose.append({
                     'nombre': f"{nombre} ({subcategoria})" if subcategoria else nombre,
@@ -178,7 +182,13 @@ def procesar_unidades_ch(ventas):
                     'error': 'Error de formato en descripción'
                 })
                 
-    return desglose, total_general_ch
+    return desglose, total_general
+
+def procesar_unidades_ch(ventas):
+    return procesar_unidades_por_prefijo(ventas, 'CH')
+
+def procesar_unidades_usa(ventas):
+    return procesar_unidades_por_prefijo(ventas, 'USA')
 
 def procesar_celulares(ventas):
     total_celulares = Decimal('0')
@@ -257,8 +267,9 @@ def nuevo():
         gastos_del_dia = Decimal(str(sum(g.monto for g in gastos_recalculados))) if gastos_recalculados else Decimal('0.00')
         gastos_efectivo_rec = Decimal(str(sum(g.monto for g in gastos_recalculados if (g.metodo_pago or 'efectivo') == 'efectivo'))) if gastos_recalculados else Decimal('0.00')
         total_ch_dia = procesar_unidades_ch(ventas_del_dia)[1]
+        total_usa_dia = procesar_unidades_usa(ventas_del_dia)[1]
 
-        efectivo_esperado_caja = (base_inicial + total_efectivo) - gastos_efectivo_rec - total_ch_dia
+        efectivo_esperado_caja = (base_inicial + total_efectivo) - gastos_efectivo_rec - total_ch_dia - total_usa_dia
         diferencia_efectivo = efectivo_fisico_contado - efectivo_esperado_caja
         
         observaciones_gastos = request.form.get('observaciones_gastos', '').strip()
@@ -272,6 +283,7 @@ def nuevo():
             total_efectivo_sistema=total_efectivo,
             total_transferencia_sistema=total_transferencia,
             total_unidades_ch=total_ch_dia,
+            total_unidades_usa=total_usa_dia,
             total_celulares=Decimal('0.00'), # Ya no aplica al general
             efectivo_fisico_contado=efectivo_fisico_contado,
             diferencia_efectivo=diferencia_efectivo,
@@ -298,6 +310,7 @@ def nuevo():
         gastos_del_dia_lista=gastos_del_dia_lista,
         ventas_del_dia=ventas_del_dia,
         total_general_ch=procesar_unidades_ch(ventas_del_dia)[1],
+        total_general_usa=procesar_unidades_usa(ventas_del_dia)[1],
         total_celulares=Decimal('0.00')
     )
 
@@ -340,6 +353,7 @@ def reporte():
     }
     
     resumen['total_unidades_ch'] = sum(a.total_unidades_ch for a in arqueos)
+    resumen['total_unidades_usa'] = sum((a.total_unidades_usa or 0) for a in arqueos)
     resumen['total_celulares'] = sum(a.total_celulares for a in arqueos)
     
     # Calcular los gastos por productos externos en este rango de fechas
@@ -351,8 +365,8 @@ def reporte():
     resumen['total_gastos_externos'] = sum(g.monto for g in gastos_externos_query)
     
     resumen['total_recaudado_bruto'] = resumen['total_efectivo'] + resumen['total_transferencia']
-    # Restar Unidades CH, Celulares y TOTAL DE GASTOS de la venta neta (Los gastos externos ya están incluidos en total_gastos si se registran como Gasto Diario)
-    resumen['total_recaudado_neto'] = resumen['total_recaudado_bruto'] - resumen['total_unidades_ch'] - resumen['total_celulares'] - resumen['total_gastos']
+    # Restar Unidades CH, USA, Celulares y TOTAL DE GASTOS de la venta neta (Los gastos externos ya están incluidos en total_gastos si se registran como Gasto Diario)
+    resumen['total_recaudado_neto'] = resumen['total_recaudado_bruto'] - resumen['total_unidades_ch'] - resumen['total_unidades_usa'] - resumen['total_celulares'] - resumen['total_gastos']
     
     # Calcular los gastos que fueron pagados en EFECTIVO
     gastos_efectivo_query = Expense.query.filter(
@@ -363,8 +377,8 @@ def reporte():
     ).all()
     resumen['total_gastos_efectivo'] = sum(g.monto for g in gastos_efectivo_query)
 
-    # El efectivo esperado en caja descuenta gastos en EFECTIVO, celulares y CH
-    resumen['efectivo_esperado'] = (resumen['total_base'] + resumen['total_efectivo']) - resumen['total_gastos_efectivo'] - resumen['total_unidades_ch'] - resumen['total_celulares']
+    # El efectivo esperado en caja descuenta gastos en EFECTIVO, celulares, CH y USA
+    resumen['efectivo_esperado'] = (resumen['total_base'] + resumen['total_efectivo']) - resumen['total_gastos_efectivo'] - resumen['total_unidades_ch'] - resumen['total_unidades_usa'] - resumen['total_celulares']
     resumen['total_efectivo_contado'] = sum((a.efectivo_fisico_contado or 0) for a in arqueos)
     resumen['total_diferencia_efectivo'] = sum((a.diferencia_efectivo or 0) for a in arqueos)
 
@@ -379,8 +393,9 @@ def reporte():
 
     fecha_generacion = obtener_hora_bogota().strftime('%Y-%m-%d %H:%M')
 
-    # Procesar lógica de unidades CH
+    # Procesar lógica de unidades CH y USA
     desglose_ch, total_general_ch = procesar_unidades_ch(ventas_periodo)
+    desglose_usa, total_general_usa = procesar_unidades_usa(ventas_periodo)
     
     # Obtener todos los gastos del periodo para el reporte detallado
     gastos_periodo = Expense.query.filter(
@@ -398,6 +413,8 @@ def reporte():
         ventas_periodo=ventas_periodo,
         desglose_ch=desglose_ch,
         total_general_ch=total_general_ch,
+        desglose_usa=desglose_usa,
+        total_general_usa=total_general_usa,
         gastos_periodo=gastos_periodo
     )
 

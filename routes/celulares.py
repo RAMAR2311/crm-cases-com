@@ -9,7 +9,7 @@ import pandas as pd
 from werkzeug.utils import secure_filename
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, current_app, send_file
 from flask_login import login_required, current_user
-from sqlalchemy import or_
+from sqlalchemy import or_, and_, func
 from models import (
     db, Product, ProductVariant, Sale, SaleDetail, SalePayment,
     SaleClient, ArqueoCaja, Maneo, Retoma, PriceApproval, StockAdjustment
@@ -1426,23 +1426,75 @@ def historial_ventas():
 # 1.6 TRAZABILIDAD IMEI (/celulares/trazabilidad)
 # ══════════════════════════════════════════════════════════════════════════
 
+@celulares_bp.route('/api/trazabilidad/buscar', methods=['GET'])
+@login_required
+def api_trazabilidad_buscar():
+    q_raw = request.args.get('q', '').strip()
+    q_clean = re.sub(r'[\s\-]+', '', q_raw).upper()
+    if len(q_clean) < 3:
+        return jsonify([])
+
+    imei_norm = func.upper(func.replace(func.replace(func.coalesce(Product.imei, ''), ' ', ''), '-', ''))
+    imei2_norm = func.upper(func.replace(func.replace(func.coalesce(Product.imei2, ''), ' ', ''), '-', ''))
+
+    productos = Product.query.filter(
+        Product.tipo_inventario != 'bodega',
+        or_(
+            Product.tipo_inventario == 'celulares',
+            and_(Product.tipo_inventario == 'externos', Product.subtipo_externo == 'celular')
+        ),
+        or_(
+            imei_norm.like(f"%{q_clean}%"),
+            imei2_norm.like(f"%{q_clean}%")
+        )
+    ).order_by(Product.fecha_creacion.desc()).limit(15).all()
+
+    resultados = []
+    for p in productos:
+        imei_disp = re.sub(r'-OLD-\d+$', '', p.imei or '')
+        es_archivado = bool(p.imei and '-OLD-' in p.imei)
+        if es_archivado:
+            estado_txt = 'Archivado / Ciclo anterior'
+        elif (p.cantidad_stock or 0) > 0:
+            estado_txt = f"{p.estado_celular or 'Disponible'} (Stock: {p.cantidad_stock})"
+        else:
+            estado_txt = f"{p.estado_celular or 'Vendido'} (Sin stock)"
+
+        resultados.append({
+            'id': p.id,
+            'modelo': p.nombre or p.modelo_celular or 'Equipo',
+            'color': p.color or '',
+            'capacidad': p.capacidad or '',
+            'imei': imei_disp,
+            'imei2': p.imei2 or '',
+            'estado': estado_txt,
+            'tipo': 'Externo' if p.tipo_inventario == 'externos' else 'Propio'
+        })
+    return jsonify(resultados)
+
+
 @celulares_bp.route('/trazabilidad', methods=['GET'])
 @login_required
 def trazabilidad():
-    imei_query = request.args.get('imei', '').strip()
+    imei_query = re.sub(r'\s+', '', request.args.get('imei', '').strip())
+    imei_clean = re.sub(r'-', '', imei_query).upper()
     eventos = []
     equipos_encontrados = []
     retomas_encontradas = []
 
     if imei_query:
-        # Buscar en Product tanto el IMEI 1 como IMEI 2 (incluyendo versiones archivadas -OLD-X)
+        imei_norm = func.upper(func.replace(func.replace(func.coalesce(Product.imei, ''), ' ', ''), '-', ''))
+        imei2_norm = func.upper(func.replace(func.replace(func.coalesce(Product.imei2, ''), ' ', ''), '-', ''))
+
+        # Buscar en Product tanto el IMEI 1 como IMEI 2 (incluyendo versiones archivadas -OLD-X), excluyendo Bodega
         equipos_encontrados = Product.query.filter(
+            Product.tipo_inventario != 'bodega',
             or_(
                 Product.imei == imei_query,
                 Product.imei.ilike(f"{imei_query}-OLD-%"),
-                Product.imei.ilike(f"%{imei_query}%"),
+                imei_norm.like(f"%{imei_clean}%"),
                 Product.imei2 == imei_query,
-                Product.imei2.ilike(f"%{imei_query}%")
+                imei2_norm.like(f"%{imei_clean}%")
             )
         ).order_by(Product.fecha_creacion.asc()).all()
 
@@ -1776,6 +1828,7 @@ def arqueo_nuevo():
             total_efectivo_sistema=total_efectivo,
             total_transferencia_sistema=total_transferencia,
             total_unidades_ch=Decimal('0.00'),
+            total_unidades_usa=Decimal('0.00'),
             total_celulares=Decimal('0.00')
         )
 

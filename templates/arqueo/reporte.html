@@ -106,6 +106,14 @@
                 </div>
 
                 <div class="col-12 col-md-4">
+                    <div class="card p-3 border-0 rounded-4 shadow-sm text-center h-100" style="background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%); border-left: 5px solid #2563EB !important;">
+                        <small class="fw-bold text-uppercase d-block mb-1" style="color: #1E40AF; font-size: 0.72rem;">Unidades USA Descontadas</small>
+                        <h3 class="mb-0 fw-bolder" style="color: #1E3A8A;">${{ (resumen.total_unidades_usa)|cop }}</h3>
+                        <small class="text-muted d-block mt-1" style="font-size:0.7rem;">Deducido de la venta directa</small>
+                    </div>
+                </div>
+
+                <div class="col-12 col-md-4">
                     <div class="card p-3 border-0 rounded-4 shadow-sm text-center h-100" style="background: #F8FAFC; border-left: 5px solid #475569 !important;">
                         <small class="text-secondary fw-bold text-uppercase d-block mb-1" style="font-size: 0.72rem;">Venta Bruta Total</small>
                         <h3 class="mb-0 text-dark fw-bolder">${{ (resumen.total_recaudado_bruto)|cop }}</h3>
@@ -145,6 +153,7 @@
                             <th width="10%" class="text-success">Vtas Efectivo</th>
                             <th width="10%" class="text-info">Bancos</th>
                             <th width="9%" style="color: #E11D48;">Unid. CH</th>
+                            <th width="9%" style="color: #2563EB;">Unid. USA</th>
                             <th width="9%" class="text-danger">Gastos</th>
                             <th width="10%" class="text-dark">Físico Contado</th>
                             <th width="10%" class="text-dark">Diferencia</th>
@@ -164,6 +173,7 @@
                             <td class="text-end text-success fw-bold">${{ (arqueo.total_efectivo_sistema)|cop }}</td>
                             <td class="text-end text-info fw-bold">${{ (arqueo.total_transferencia_sistema)|cop }}</td>
                             <td class="text-end fw-bold" style="color: #E11D48;">${{ (arqueo.total_unidades_ch)|cop }}</td>
+                            <td class="text-end fw-bold" style="color: #2563EB;">${{ (arqueo.total_unidades_usa or 0)|cop }}</td>
                             <td class="text-end {% if arqueo.gastos_del_dia > 0 %}text-danger{% else %}text-muted{% endif %} fw-bold">
                                 ${{ (arqueo.gastos_del_dia)|cop }}
                             </td>
@@ -368,6 +378,51 @@
                             <tr>
                                 <td colspan="3" class="text-end fw-bold text-uppercase">TOTAL GENERAL CH:</td>
                                 <td class="text-end fw-bolder text-brand-pink fs-5">${{ (total_general_ch)|cop }}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Desglose de Unidades USA -->
+            {% if desglose_usa %}
+            <div class="mb-5">
+                <h5 class="fw-bold text-brand-black mb-3 border-bottom pb-2">
+                    <i class="fa-solid fa-flag-usa text-primary me-2"></i> Desglose Detallado de Unidades USA
+                </h5>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm mb-0 align-middle">
+                        <thead class="table-light text-uppercase" style="font-size: 0.78rem;">
+                            <tr>
+                                <th>Producto / Subcategoría USA</th>
+                                <th class="text-center" width="12%">Cantidad</th>
+                                <th class="text-end" width="18%">Valor Unitario Deducible</th>
+                                <th class="text-end" width="20%">Subtotal Deducido</th>
+                            </tr>
+                        </thead>
+                        <tbody style="font-size: 0.85rem;">
+                            {% for item in desglose_usa %}
+                            <tr>
+                                <td>{{ item.nombre }}</td>
+                                <td class="text-center">{{ item.cantidad }}</td>
+                                <td class="text-end">
+                                    {% if item.error %}
+                                        <span class="text-danger small fw-bold">{{ item.error }}</span>
+                                    {% else %}
+                                        ${{ (item.valor_unitario)|cop }}
+                                    {% endif %}
+                                </td>
+                                <td class="text-end fw-bold">
+                                    ${{ (item.subtotal)|cop }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <td colspan="3" class="text-end fw-bold text-uppercase">TOTAL GENERAL USA:</td>
+                                <td class="text-end fw-bolder text-primary fs-5">${{ (total_general_usa)|cop }}</td>
                             </tr>
                         </tfoot>
                     </table>

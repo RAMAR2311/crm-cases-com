@@ -17,12 +17,13 @@
 
 <!-- Buscador de IMEI -->
 <div class="card card-custom p-4 mb-4 border-0 shadow-sm rounded-4">
-    <form method="GET" action="{{ url_for('celulares_bp.trazabilidad') }}" class="row g-2 align-items-center">
-        <div class="col-md-9">
+    <form method="GET" action="{{ url_for('celulares_bp.trazabilidad') }}" id="formTrazabilidad" class="row g-2 align-items-center">
+        <div class="col-md-9 position-relative">
             <div class="input-group input-group-lg border rounded-pill overflow-hidden bg-light">
                 <span class="input-group-text bg-transparent border-0 ps-4"><i class="fa-solid fa-barcode text-brand-pink"></i></span>
-                <input type="text" name="imei" value="{{ imei_query or '' }}" class="form-control bg-transparent border-0 font-monospace fw-bold shadow-none" placeholder="Ingresa o escanea el IMEI a auditar (ej: 358901234567890)..." autofocus required>
+                <input type="text" name="imei" id="trazabilidad_imei_input" value="{{ imei_query or '' }}" class="form-control bg-transparent border-0 font-monospace fw-bold shadow-none" autocomplete="off" placeholder="Ingresa últimos 4 dígitos o IMEI completo..." autofocus required>
             </div>
+            <div id="trazabilidad_autocomplete" class="list-group position-absolute w-100 shadow-lg rounded-4 mt-1" style="z-index: 1050; display: none; max-height: 300px; overflow-y: auto;"></div>
         </div>
         <div class="col-md-3 d-grid">
             <button type="submit" class="btn btn-lg btn-blue rounded-pill fw-bold shadow-sm">
@@ -78,4 +79,102 @@
     </div>
     {% endif %}
 {% endif %}
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const input = document.getElementById('trazabilidad_imei_input');
+    const list = document.getElementById('trazabilidad_autocomplete');
+    const form = document.getElementById('formTrazabilidad');
+    if (!input || !list || !form) return;
+
+    let timer = null;
+    let activeIdx = -1;
+
+    input.addEventListener('input', function() {
+        const q = input.value.replace(/\s+/g, '');
+        clearTimeout(timer);
+        if (q.length < 3) {
+            cerrar();
+            return;
+        }
+        timer = setTimeout(() => buscar(q), 250);
+    });
+
+    async function buscar(q) {
+        try {
+            const resp = await fetch(`/celulares/api/trazabilidad/buscar?q=${encodeURIComponent(q)}`);
+            if (!resp.ok) return cerrar();
+            const items = await resp.json();
+            if (!items.length) return cerrar();
+
+            activeIdx = -1;
+            list.innerHTML = items.map((it, idx) => {
+                const detalles = [it.color, it.capacidad].filter(Boolean).join(' · ');
+                const imeis = [it.imei ? `IMEI: ${it.imei}` : '', it.imei2 ? `IMEI2: ${it.imei2}` : ''].filter(Boolean).join(' | ');
+                return `
+                    <button type="button" class="list-group-item list-group-item-action py-2 px-3 border-0 border-bottom text-start" data-index="${idx}" data-imei="${it.imei || it.imei2}">
+                        <div class="d-flex justify-content-between align-items-center gap-2">
+                            <div class="fw-bold text-brand-black small text-truncate">${it.modelo}${detalles ? ' (' + detalles + ')' : ''}</div>
+                            <span class="badge rounded-pill bg-light text-dark border" style="font-size: 0.68rem;">${it.tipo} · ${it.estado}</span>
+                        </div>
+                        <div class="font-monospace text-muted" style="font-size: 0.75rem;">${imeis}</div>
+                    </button>
+                `;
+            }).join('');
+
+            list.querySelectorAll('button').forEach(btn => {
+                btn.addEventListener('click', () => seleccionar(btn.dataset.imei));
+            });
+            list.style.display = 'block';
+        } catch (e) {
+            cerrar();
+        }
+    }
+
+    function seleccionar(imei) {
+        input.value = imei;
+        cerrar();
+        form.submit();
+    }
+
+    function cerrar() {
+        list.style.display = 'none';
+        list.innerHTML = '';
+        activeIdx = -1;
+    }
+
+    input.addEventListener('keydown', function(e) {
+        const btns = list.querySelectorAll('button');
+        if (list.style.display === 'block' && btns.length > 0) {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                activeIdx = (activeIdx + 1) % btns.length;
+                btns.forEach((b, i) => b.classList.toggle('active', i === activeIdx));
+                return;
+            }
+            if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                activeIdx = (activeIdx - 1 + btns.length) % btns.length;
+                btns.forEach((b, i) => b.classList.toggle('active', i === activeIdx));
+                return;
+            }
+            if (e.key === 'Enter' && activeIdx >= 0) {
+                e.preventDefault();
+                seleccionar(btns[activeIdx].dataset.imei);
+                return;
+            }
+            if (e.key === 'Escape') {
+                cerrar();
+                return;
+            }
+        }
+    });
+
+    document.addEventListener('click', function(e) {
+        if (!input.contains(e.target) && !list.contains(e.target)) {
+            cerrar();
+        }
+    });
+});
+</script>
 {% endblock %}

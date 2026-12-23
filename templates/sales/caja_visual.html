@@ -820,12 +820,26 @@
             activeProductData = pData;
             activeVariantsData = vData;
 
-            let html = `<div class="mb-3"><h6 class="fw-bold">${pData.nombre}</h6><small class="text-muted">Stock Total: ${pData.cantidad_stock}</small></div><div class="list-group">`;
+            let html = `
+                <div class="mb-2 d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="fw-bold mb-0">${pData.nombre}</h6>
+                        <small class="text-muted">Stock Total: ${pData.cantidad_stock} · ${vData.length} opciones</small>
+                    </div>
+                </div>
+                <div class="input-group input-group-sm mb-3">
+                    <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+                    <input type="text" id="variantSearchInput" class="form-control bg-light border-start-0 shadow-none" placeholder="Buscar variante o serial..." autocomplete="off">
+                    <button type="button" id="clearVariantSearchBtn" class="btn btn-outline-secondary d-none" title="Limpiar búsqueda"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div id="variantNoResults" class="text-center text-muted small py-3 d-none">No se encontraron variantes con ese criterio.</div>
+                <div class="list-group" id="variantListGroup" style="max-height: 55vh; overflow-y: auto;">`;
             vData.forEach(v => {
                 let badge = v.stock > 0 ? `<span class="badge bg-success rounded-pill">${v.stock} disp</span>` : `<span class="badge bg-danger rounded-pill">0 disp</span>`;
                 let btnState = v.stock > 0 ? '' : 'disabled';
+                let searchNorm = (v.nombre || '').replace(/\s+/g, ' ').trim().toLowerCase();
                 html += `
-                <button type="button" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" onclick="addVariantToCart(${v.id})" ${btnState}>
+                <button type="button" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center variant-option-btn" data-search="${searchNorm.replace(/"/g, '&quot;')}" onclick="addVariantToCart(${v.id})" ${btnState}>
                     <div>
                         <strong>${v.nombre}</strong><br>
                         <small class="text-muted">${formatoCOP(v.precio_sugerido)}</small>
@@ -834,8 +848,36 @@
                 </button>`;
             });
             html += `</div>`;
-            document.getElementById('modalVariantesBody').innerHTML = html;
-            new bootstrap.Modal(document.getElementById('modalVariantes')).show();
+            const modalBody = document.getElementById('modalVariantesBody');
+            modalBody.innerHTML = html;
+
+            const vSearchInput = document.getElementById('variantSearchInput');
+            const vClearBtn = document.getElementById('clearVariantSearchBtn');
+            const vNoResults = document.getElementById('variantNoResults');
+            const vButtons = modalBody.querySelectorAll('.variant-option-btn');
+
+            function filtrarVariantes() {
+                const q = vSearchInput.value.replace(/\s+/g, ' ').trim().toLowerCase();
+                vClearBtn.classList.toggle('d-none', q.length === 0);
+                let visibles = 0;
+                vButtons.forEach(btn => {
+                    const match = !q || btn.dataset.search.includes(q);
+                    btn.classList.toggle('d-none', !match);
+                    if (match) visibles++;
+                });
+                vNoResults.classList.toggle('d-none', visibles > 0);
+            }
+
+            vSearchInput.addEventListener('input', filtrarVariantes);
+            vClearBtn.addEventListener('click', () => {
+                vSearchInput.value = '';
+                filtrarVariantes();
+                vSearchInput.focus();
+            });
+
+            const modalEl = document.getElementById('modalVariantes');
+            modalEl.addEventListener('shown.bs.modal', () => vSearchInput.focus(), { once: true });
+            new bootstrap.Modal(modalEl).show();
         } else {
             if (pData.cantidad_stock <= 0) {
                 alert("Este producto no tiene stock disponible.");

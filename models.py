@@ -259,6 +259,7 @@ class ArqueoCaja(db.Model):
     total_efectivo_sistema = db.Column(db.Numeric(10, 2), nullable=False, default=0.0)
     total_transferencia_sistema = db.Column(db.Numeric(10, 2), nullable=False, default=0.0)
     total_unidades_ch = db.Column(db.Numeric(10, 2), nullable=False, default=0.0)
+    total_unidades_usa = db.Column(db.Numeric(10, 2), nullable=False, default=0.0)
     total_celulares = db.Column(db.Numeric(10, 2), nullable=False, default=0.0)
     efectivo_fisico_contado = db.Column(db.Numeric(10, 2), nullable=False, default=0.0, server_default='0.00')
     diferencia_efectivo = db.Column(db.Numeric(10, 2), nullable=False, default=0.0, server_default='0.00')
