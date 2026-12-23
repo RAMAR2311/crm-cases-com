@@ -1510,11 +1510,13 @@ def trazabilidad():
             if eq.imei2:
                 imeis_relacionados.add(eq.imei2)
 
-        # También buscar en ProductVariant por si hay registros antiguos agrupados
+        # También buscar en ProductVariant por si hay registros antiguos agrupados (solo inventario de celulares)
         variantes_imei = ProductVariant.query.filter(ProductVariant.nombre_variante.ilike(f"%{imei_query}%")).all()
         for var in variantes_imei:
-            if var.producto and var.producto not in equipos_encontrados:
-                equipos_encontrados.append(var.producto)
+            prod = var.producto
+            if prod and (prod.tipo_inventario == 'celulares' or (prod.tipo_inventario == 'externos' and prod.subtipo_externo == 'celular')):
+                if prod not in equipos_encontrados:
+                    equipos_encontrados.append(prod)
 
         product_ids = [p.id for p in equipos_encontrados]
 
