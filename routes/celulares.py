@@ -1486,9 +1486,12 @@ def trazabilidad():
         imei_norm = func.upper(func.replace(func.replace(func.coalesce(Product.imei, ''), ' ', ''), '-', ''))
         imei2_norm = func.upper(func.replace(func.replace(func.coalesce(Product.imei2, ''), ' ', ''), '-', ''))
 
-        # Buscar en Product tanto el IMEI 1 como IMEI 2 (incluyendo versiones archivadas -OLD-X), excluyendo Bodega
+        # Buscar en Product tanto el IMEI 1 como IMEI 2 (incluyendo versiones archivadas -OLD-X), solo en inventario de celulares (propios y externos)
         equipos_encontrados = Product.query.filter(
-            Product.tipo_inventario != 'bodega',
+            or_(
+                Product.tipo_inventario == 'celulares',
+                and_(Product.tipo_inventario == 'externos', Product.subtipo_externo == 'celular')
+            ),
             or_(
                 Product.imei == imei_query,
                 Product.imei.ilike(f"{imei_query}-OLD-%"),
